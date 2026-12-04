@@ -120,7 +120,7 @@ class AgentUpdater extends ChangeNotifier {
   bool get enabled => current != null;
 
   /// Không tự cài được (macOS chạy ngoài gói .app / không có bộ cài): chỉ báo và mở trang tải.
-  bool get manualOnly => _os == 'macos' && _installer == null;
+  bool get manualOnly => _os == 'macos' && _installer is! MacUpdateInstaller;
 
   /// Mở trang tải bản mới bằng trình duyệt / Finder (macOS).
   Future<void> openDownload() async {
