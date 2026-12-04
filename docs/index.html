@@ -81,7 +81,19 @@
   .opts input { width:20px; height:20px; margin:0; accent-color:var(--primary); }
   .preview { margin-top:4px; }
   .preview > summary { display:flex; align-items:center; justify-content:space-between; }
-  .preview canvas { display:block; width:auto; max-width:100%; height:auto; margin-top:10px; }
+  .pvbar { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; margin:10px 0 8px; }
+  .pvmeta { font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .pvzoom { display:inline-flex; background:var(--bg); border-radius:9px; padding:2px; gap:2px; }
+  .pvzoom button { height:30px; padding:0 12px; font-size:12px; font-weight:600; background:transparent; color:var(--muted); border-radius:7px; }
+  .pvzoom button.on { background:var(--card); color:var(--primary); box-shadow:0 1px 3px rgba(0,0,0,.15); }
+  /* Sân khấu xám + tờ phiếu trắng có bóng, rìa răng cưa như giấy xé: nhìn là biết đang xem "giấy in". */
+  .pvstage { background:var(--bg); border:1px solid var(--border); border-radius:12px; padding:18px 12px; max-height:min(62vh,560px); overflow:auto; overscroll-behavior:contain; text-align:center; }
+  .paper { display:inline-block; vertical-align:top; max-width:none; position:relative; text-align:left; filter:drop-shadow(0 3px 8px rgba(16,42,67,.22)); }
+  .paper canvas { display:block; border:0; border-radius:0; background:#fff; height:auto; }
+  .paper::before, .paper::after { content:''; position:absolute; left:0; right:0; height:7px; background:#fff; z-index:1; }
+  .paper::before { top:-6px; -webkit-mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/10px 100%; mask:conic-gradient(from -45deg at bottom,#0000,#000 1deg 89deg,#0000 90deg) 50%/10px 100%; }
+  .paper::after { bottom:-6px; -webkit-mask:conic-gradient(from 135deg at top,#0000,#000 1deg 89deg,#0000 90deg) 50%/10px 100%; mask:conic-gradient(from 135deg at top,#0000,#000 1deg 89deg,#0000 90deg) 50%/10px 100%; }
+  .pvhint { font-size:12px; color:var(--muted); text-align:center; margin-top:6px; }
   .actions { margin-top:12px; }
   .actions #btnPrint { width:100%; height:48px; font-size:16px; }
   button, summary, select, input[type=checkbox], .station { touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
@@ -185,7 +197,14 @@
     <div class="opts"><label for="beep"><input type="checkbox" id="beep"> Kêu còi (phiếu bếp)</label></div>
     <details class="preview" id="previewBox" open>
       <summary>Xem trước phiếu</summary>
-      <canvas id="cv"></canvas>
+      <div class="pvbar">
+        <span class="pvmeta" id="pvMeta"></span>
+        <span class="pvzoom" id="pvZoom" role="group" aria-label="Thu phóng xem trước">
+          <button type="button" data-z="fit" class="on">Vừa khít</button><button type="button" data-z="1">100%</button><button type="button" data-z="1.5">150%</button>
+        </span>
+      </div>
+      <div class="pvstage" id="pvStage"><div class="paper" id="pvPaper"><canvas id="cv"></canvas></div></div>
+      <div class="pvhint" id="pvHint" hidden>Cuộn để xem hết phiếu</div>
     </details>
     <div class="actions">
       <button class="primary" id="btnPrint" disabled>In thử</button>
@@ -500,7 +519,32 @@ const isLabel = () => $('kind').value === 'label';
 const temTpl = () => $('tpl').value || 'tea';
 const temSize = () => TeaLabel.bySize($('temSize').value) || TeaLabel.SIZES[0];
 const temInfo = (i = 0, total = 1) => ({ shop: 'EasyPOS Tea', order: String(seq).slice(-3).toUpperCase(), time: new Date().toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }), total, startIndex: i + 1, frame: $('frame').checked, qr: $('qr').checked });
-function refreshPreview() {
+// Xem trước: thu phóng + thông tin khổ phiếu. "Vừa khít": hoá đơn giữ cỡ thật (không lớn hơn khung);
+// tem rất nhỏ thì phóng to vừa khung cho dễ nhìn.
+let pvZoom = store.get('pvZoom') || 'fit';
+function afterPreview() {
+  const cv = $('cv'), paper = $('pvPaper'), stage = $('pvStage');
+  const lab = isLabel(), copies = Math.max(1, +$('copies').value || 1);
+  const natural = cv.width;
+  if (pvZoom === 'fit') {
+    cv.style.width = lab ? `min(100%, ${natural * 3}px)` : '';
+    cv.style.maxWidth = '100%'; paper.style.width = lab ? '100%' : ''; paper.style.maxWidth = '100%';
+  } else {
+    cv.style.width = `${Math.round(natural * +pvZoom)}px`; cv.style.maxWidth = 'none';
+    paper.style.width = ''; paper.style.maxWidth = 'none';
+  }
+  if (lab) {
+    const size = temSize();
+    $('pvMeta').textContent = `Hàng tem đầu · ${size.count} tem/hàng · ${size.w}×${size.h}mm`;
+  } else {
+    $('pvMeta').textContent = `Hoá đơn ${$('paper').value === 'size80' ? '80mm' : '58mm'} · ${cv.width}×${cv.height}px${copies > 1 ? ` · ${copies} bản` : ''}`;
+  }
+  $('pvZoom').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.z === pvZoom));
+  requestAnimationFrame(() => { $('pvHint').hidden = !(stage.scrollHeight > stage.clientHeight + 4 || stage.scrollWidth > stage.clientWidth + 4); });
+}
+$('pvZoom').querySelectorAll('button').forEach((b) => { b.onclick = () => { pvZoom = b.dataset.z; store.set('pvZoom', pvZoom); afterPreview(); }; });
+function refreshPreview() { drawPreview(); afterPreview(); }
+function drawPreview() {
   $('temBox').style.display = isLabel() ? '' : 'none';
   $('qrBox').style.display = isLabel() && temTpl() !== 'tea' ? '' : 'none';
   $('paperBox').style.display = isLabel() ? 'none' : '';
@@ -543,6 +587,7 @@ document.addEventListener('change', saveUi); document.addEventListener('input', 
 document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('#perRow')) saveUi(); });
 $('kind').addEventListener('change', () => updatePrinters());
 $('cups').oninput = refreshPreview;
+$('copies').addEventListener('input', afterPreview);
 restoreUi();
 refreshPreview();
 
