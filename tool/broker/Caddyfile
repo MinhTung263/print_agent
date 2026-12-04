@@ -1,0 +1,6 @@
+# Thay mqtt.example.com bằng tên miền đã trỏ về IP máy chủ. Caddy tự xin chứng chỉ TLS.
+mqtt.example.com {
+	@mqtt path /mqtt
+	reverse_proxy @mqtt mosquitto:9001
+	respond "ok" 200
+}

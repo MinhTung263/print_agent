@@ -1,0 +1,3 @@
+# Mọi tài khoản đã đăng nhập chỉ được đọc / ghi dưới tiền tố của Trạm in.
+user easypos
+topic readwrite easypos/print_relay/#

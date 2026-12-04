@@ -24,6 +24,18 @@
   code { background:var(--primary-soft); color:var(--primary); padding:1px 6px; border-radius:4px; font-size:13px; }
   details { margin-top:12px; } summary { cursor:pointer; color:var(--primary); font-weight:600; }
   .hint { color:var(--muted); font-size:13px; margin-top:16px; }
+  .steps { counter-reset:s; list-style:none; padding:0; margin:14px 0 0; }
+  .steps > li { counter-increment:s; position:relative; padding:0 0 12px 38px; margin:0; }
+  .steps > li::before { content:counter(s); position:absolute; left:0; top:0; width:26px; height:26px; border-radius:50%; background:var(--primary-soft); color:var(--primary); font-weight:700; font-size:13px; display:flex; align-items:center; justify-content:center; }
+  .steps b { font-weight:700; }
+  .cmd { display:flex; gap:8px; align-items:center; background:var(--primary-soft); border-radius:8px; padding:8px 10px; margin:6px 0 0; }
+  .cmd code { background:none; padding:0; flex:1; overflow-x:auto; white-space:nowrap; font-size:13px; }
+  .cmd button { border:0; background:var(--primary); color:#fff; border-radius:6px; padding:5px 10px; font-size:12px; font-weight:600; cursor:pointer; flex:none; }
+  .warn { background:#FFF3E0; color:#8A5200; border-radius:8px; padding:10px 12px; font-size:13px; margin:12px 0 0; }
+  @media (prefers-color-scheme: dark) { .warn { background:#3A2B12; color:#F2B35E; } }
+  details.fix { border-top:1px solid var(--border); padding-top:10px; }
+  details.fix p, details.fix ol { font-size:14px; }
+  h3 { font-size:14px; margin:18px 0 0; color:var(--muted); font-weight:600; }
   [hidden] { display:none !important; }
 </style>
 </head>
@@ -36,14 +48,70 @@
     <h2>Windows</h2>
     <p class="meta">Windows 10 / 11 (64 bit) · <span class="ver">bản mới nhất</span></p>
     <a class="btn" href="https://github.com/MinhTung263/print_agent/releases/latest/download/TramInEasyPOS-Setup.exe">Tải bộ cài Windows</a>
-    <ol>
-      <li>Mở tệp vừa tải, bấm <b>Yes</b> khi Windows hỏi quyền quản trị.</li>
-      <li>Bấm Next tới khi xong, chọn mở Trạm in.</li>
-      <li>Đăng nhập bằng tài khoản EasyPOS, cắm máy in USB hoặc chọn máy in mạng.</li>
+    <ol class="steps">
+      <li><b>Mở tệp vừa tải</b> (thường nằm ở thư mục Downloads), tên <code>TramInEasyPOS-Setup.exe</code>.</li>
+      <li>Nếu hiện khung xanh <b>"Windows protected your PC"</b>: bấm <b>Thông tin thêm</b> (More info) rồi bấm <b>Vẫn chạy</b> (Run anyway). Xem hình dung ở mục bên dưới.</li>
+      <li>Khi Windows hỏi quyền quản trị, bấm <b>Yes</b>.</li>
+      <li>Bấm <b>Next</b> tới khi xong, tick <b>Mở Trạm in</b> rồi bấm Finish.</li>
+      <li>Đăng nhập bằng tài khoản EasyPOS. Cắm máy in USB hoặc chọn máy in mạng trong "Chọn máy in".</li>
     </ol>
-    <details>
-      <summary>Windows báo "không xác định nhà phát hành"?</summary>
-      <p class="meta">Bấm <b>Thông tin thêm</b> rồi <b>Vẫn chạy</b>. Đây là cảnh báo chung cho phần mềm mới chưa đủ lượt tải.</p>
+    <div id="wingetBox" hidden>
+      <h3>Cách nhanh hơn: một dòng lệnh (winget)</h3>
+      <p class="meta">Mở <b>Terminal</b> hoặc <b>PowerShell</b>, dán lệnh rồi Enter. Cài xong, cập nhật sau này bằng <code>winget upgrade EasyPOS.PrintAgent</code>.</p>
+      <div class="cmd"><code>winget install EasyPOS.PrintAgent</code><button type="button" data-copy>Chép</button></div>
+    </div>
+    <div class="warn">Chỉ cần làm bước 2 một lần. Các lần cập nhật sau Agent tự tải và cài.</div>
+    <details class="fix">
+      <summary>Không bấm được "Vẫn chạy" / không thấy nút?</summary>
+      <ol>
+        <li>Nút <b>Vẫn chạy</b> chỉ hiện sau khi bấm <b>Thông tin thêm</b> (chữ nhỏ ở khung đầu tiên).</li>
+        <li>Nếu vẫn không có: chuột phải vào tệp .exe → <b>Properties</b> → tick <b>Unblock</b> ở cuối tab General → <b>OK</b>, rồi mở lại.</li>
+        <li>Phần mềm diệt virus chặn: thêm tệp vào danh sách cho phép, hoặc tạm tắt rồi cài.</li>
+      </ol>
+    </details>
+    <details class="fix">
+      <summary>Cắm máy in USB mà không thấy?</summary>
+      <p class="meta">Rút cáp rồi cắm lại, bấm biểu tượng làm mới ở "Chọn máy in". Nếu vẫn không thấy, Trạm in sẽ ghi rõ lý do và cách xử lý ngay dưới danh sách.</p>
+    </details>
+  </section>
+
+  <section class="card" id="mac">
+    <h2>macOS</h2>
+    <p class="meta">macOS 11 trở lên · <span class="ver">bản mới nhất</span></p>
+    <a class="btn" href="https://github.com/MinhTung263/print_agent/releases/latest/download/TramInEasyPOS.dmg">Tải bản macOS (.dmg)</a>
+    <ol class="steps">
+      <li><b>Mở tệp .dmg</b> vừa tải (double-click).</li>
+      <li>Kéo biểu tượng <b>Agent</b> vào thư mục <b>Applications</b> bên cạnh.</li>
+      <li>Mở <b>Launchpad</b> (hoặc thư mục Applications), bấm đúp <b>Agent</b>.</li>
+      <li>Nếu macOS báo <b>"Agent.app Not Opened — Apple could not verify…"</b>: bấm <b>Done</b>, rồi làm theo mục <b>"macOS không cho mở"</b> bên dưới (chỉ cần một lần).</li>
+      <li>Đăng nhập bằng tài khoản EasyPOS. Cắm máy in USB hoặc chọn máy in mạng trong "Chọn máy in".</li>
+    </ol>
+    <details class="fix" open>
+      <summary>macOS không cho mở ("Not Opened")</summary>
+      <h3>Cách 1 — trong Cài đặt (dễ nhất)</h3>
+      <ol class="steps">
+        <li>Bấm <b>Done</b> ở hộp thoại cảnh báo.</li>
+        <li>Mở <b>Cài đặt hệ thống</b> (System Settings) → <b>Quyền riêng tư &amp; Bảo mật</b> (Privacy &amp; Security).</li>
+        <li>Kéo xuống phần <b>Bảo mật</b>, thấy dòng <i>"Agent" was blocked…</i> → bấm <b>Vẫn mở</b> (Open Anyway).</li>
+        <li>Nhập mật khẩu / Touch ID của máy Mac, bấm <b>Mở</b> (Open).</li>
+      </ol>
+      <h3>Cách 2 — chuột phải</h3>
+      <ol class="steps">
+        <li>Trong Applications, <b>bấm chuột phải</b> (hoặc giữ Control + bấm) vào <b>Agent</b>.</li>
+        <li>Chọn <b>Open</b>, rồi bấm <b>Open</b> ở hộp thoại hiện ra.</li>
+      </ol>
+      <h3>Cách 3 — một lệnh trong Terminal</h3>
+      <p class="meta">Mở Terminal, dán lệnh này rồi Enter, sau đó mở Agent như bình thường:</p>
+      <div class="cmd"><code>xattr -dr com.apple.quarantine /Applications/Agent.app</code><button type="button" data-copy>Chép</button></div>
+      <div class="warn">macOS cảnh báo vì bản này chưa được Apple xác nhận, không phải do lỗi. Chỉ làm khi bạn tải từ trang này.</div>
+    </details>
+    <details class="fix">
+      <summary>Hộp thoại xin quyền "Local Network" hoặc máy in</summary>
+      <p class="meta">Bấm <b>Cho phép</b> (Allow). Agent cần quyền này để tìm máy in trong mạng của quán. Lỡ bấm Không: vào Cài đặt hệ thống → Quyền riêng tư &amp; Bảo mật → <b>Mạng cục bộ</b> → bật <b>Agent</b>.</p>
+    </details>
+    <details class="fix">
+      <summary>Cập nhật bản mới</summary>
+      <p class="meta">Agent báo có bản mới, bấm <b>Tải về</b>, mở .dmg và kéo Agent đè lên bản cũ trong Applications (chọn Thay thế).</p>
     </details>
   </section>
 
@@ -51,22 +119,31 @@
     <h2>Linux (Ubuntu / Debian)</h2>
     <p class="meta">64 bit · <span class="ver">bản mới nhất</span></p>
     <a class="btn" href="https://github.com/MinhTung263/print_agent/releases/latest/download/easypos-print-agent_amd64.deb">Tải gói .deb</a>
-    <ol>
-      <li>Mở Terminal tại thư mục tải về, chạy: <code>sudo apt install ./easypos-print-agent_amd64.deb</code></li>
-      <li>Rút và cắm lại máy in USB, mở "Trạm in EasyPOS" trong menu ứng dụng.</li>
+    <ol class="steps">
+      <li><b>Cách dễ:</b> bấm đúp tệp <code>.deb</code> vừa tải, hộp <b>Cài đặt phần mềm</b> (Software Install) mở ra → bấm <b>Cài đặt</b>, nhập mật khẩu.</li>
+      <li><b>Hoặc dùng Terminal:</b> mở Terminal tại thư mục tải về (chuột phải → Open in Terminal) rồi chạy:
+        <div class="cmd"><code>sudo apt install ./easypos-print-agent_amd64.deb</code><button type="button" data-copy>Chép</button></div></li>
+      <li><b>Rút và cắm lại</b> máy in USB (để hệ thống nhận quy tắc truy cập USB).</li>
+      <li>Mở <b>"Trạm in EasyPOS"</b> trong menu ứng dụng, đăng nhập bằng tài khoản EasyPOS.</li>
       <li>Không cần cài driver hãng — Agent in thẳng qua cổng USB của hệ điều hành.</li>
     </ol>
-  </section>
-
-  <section class="card" id="mac">
-    <h2>macOS</h2>
-    <p class="meta">macOS 11 trở lên · <span class="ver">bản mới nhất</span></p>
-    <a class="btn" href="https://github.com/MinhTung263/print_agent/releases/latest/download/TramInEasyPOS.dmg">Tải bản macOS (.dmg)</a>
-    <ol>
-      <li>Mở tệp .dmg, kéo <b>Agent</b> vào thư mục <b>Applications</b>.</li>
-      <li>Lần đầu mở: bấm chuột phải vào Agent, chọn <b>Open</b>, rồi <b>Open</b> lần nữa (macOS cảnh báo vì ứng dụng chưa được Apple xác nhận).</li>
-      <li>Cập nhật: Agent báo có bản mới, bấm "Tải về" rồi thay bản cũ.</li>
-    </ol>
+    <div id="aptBox" hidden>
+      <h3>Cách nhanh hơn: thêm kho apt (tự cập nhật)</h3>
+      <p class="meta">Dán một lệnh vào Terminal, nhập mật khẩu. Sau này <code>sudo apt update &amp;&amp; sudo apt upgrade</code> là có bản mới.</p>
+      <div class="cmd"><code>curl -fsSL https://minhtung263.github.io/print_agent/apt-install.sh | sudo bash</code><button type="button" data-copy>Chép</button></div>
+    </div>
+    <details class="fix">
+      <summary>Không có menu "Cài đặt phần mềm" / lỗi khi cài</summary>
+      <p class="meta">Dùng lệnh Terminal ở bước 2 (nhớ có dấu <code>./</code> trước tên tệp). Báo thiếu gói thì chạy trước: <code>sudo apt update</code>.</p>
+    </details>
+    <details class="fix">
+      <summary>Cắm máy in USB mà Trạm in không thấy</summary>
+      <p class="meta">Rút cáp, cắm lại, bấm làm mới ở "Chọn máy in". Nếu vẫn không thấy, đăng xuất rồi đăng nhập lại máy (để nhận quyền USB), Trạm in sẽ ghi rõ lý do dưới danh sách.</p>
+    </details>
+    <details class="fix">
+      <summary>Gỡ cài đặt</summary>
+      <div class="cmd"><code>sudo apt remove easypos-print-agent</code><button type="button" data-copy>Chép</button></div>
+    </details>
   </section>
 
   <p class="hint">Cần hỗ trợ? Mở Trạm in, vào mục "Chọn máy in" — nếu máy in cắm rồi mà không thấy, Trạm in sẽ ghi rõ lý do và cách xử lý.
@@ -81,6 +158,17 @@ fetch('https://api.github.com/repos/MinhTung263/print_agent/releases/latest').th
   const v = j && j.tag_name; if (!v) return;
   document.querySelectorAll('.ver').forEach((e) => { e.textContent = 'bản ' + v.replace(/^v/, ''); });
 }).catch(() => {});
+// Cách cài bằng dòng lệnh chỉ hiện khi đã có thật: kho apt đã dựng, gói winget đã được duyệt.
+fetch('apt/dists/stable/InRelease', { method: 'HEAD' }).then((r) => { if (r.ok) document.getElementById('aptBox').hidden = false; }).catch(() => {});
+fetch('https://api.github.com/repos/microsoft/winget-pkgs/contents/manifests/e/EasyPOS/PrintAgent').then((r) => { if (r.ok) document.getElementById('wingetBox').hidden = false; }).catch(() => {});
+document.querySelectorAll('[data-copy]').forEach((b) => {
+  b.onclick = () => {
+    const t = b.previousElementSibling.textContent;
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => { b.textContent = 'Đã chép'; setTimeout(() => { b.textContent = 'Chép'; }, 1500); }, () => {
+      const r = document.createRange(); r.selectNodeContents(b.previousElementSibling); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    });
+  };
+});
 </script>
 </body>
 </html>

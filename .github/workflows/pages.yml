@@ -40,6 +40,24 @@ jobs:
           V="${GITHUB_SHA::7}"
           sed -i "s/__BUILD__/$V/g" docs/index.html
           echo "{\"v\":\"$V\"}" > docs/version.json
+      # Kho apt (Debian/Ubuntu): dựng từ 3 bản phát hành gần nhất, ký GPG. Cần secret APT_GPG_PRIVATE_KEY
+      # (khoá riêng dạng ASCII-armor) và tuỳ chọn APT_GPG_PASSPHRASE; thiếu thì bỏ qua, trang vẫn lên bình thường.
+      - name: Dựng kho apt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEY: ${{ secrets.APT_GPG_PRIVATE_KEY }}
+          GPG_PASSPHRASE: ${{ secrets.APT_GPG_PASSPHRASE }}
+        run: |
+          if [ -z "$KEY" ]; then echo "Chưa có APT_GPG_PRIVATE_KEY: bỏ qua kho apt"; exit 0; fi
+          sudo apt-get update -qq && sudo apt-get install -y -qq apt-utils gnupg
+          mkdir debs
+          for tag in $(gh release list -R "$GITHUB_REPOSITORY" --limit 3 --json tagName -q '.[].tagName'); do
+            gh release download "$tag" -R "$GITHUB_REPOSITORY" -p 'easypos-print-agent_*_amd64.deb' -D debs || true
+          done
+          if ! ls debs/*.deb >/dev/null 2>&1; then echo "Chưa có gói .deb nào: bỏ qua kho apt"; exit 0; fi
+          echo "$KEY" | gpg --batch --import
+          KID="$(gpg --list-secret-keys --with-colons | awk -F: '/^sec/{print $5; exit}')"
+          bash tool/apt/build_repo.sh debs docs/apt "$KID"
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

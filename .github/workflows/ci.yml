@@ -192,12 +192,20 @@ jobs:
           path: apps/desktop/build/installer/*.deb
           if-no-files-found: error
 
-  # macOS: bản chạy + ảnh đĩa .dmg (ký tạm "-", chưa ký Developer ID / chưa notarize: khách mở lần đầu bằng
+  # macOS: bản chạy + ảnh đĩa .dmg. Có đủ secrets (xem bên dưới) thì KÝ Developer ID + NOTARIZE + staple — khách
+  # mở thẳng, không còn hộp "Apple could not verify…". Thiếu secrets thì ký tạm "-" như cũ (mở lần đầu bằng
   # chuột phải → Open).
+  #   MACOS_CERT_P12       chứng chỉ "Developer ID Application" xuất .p12, mã hoá base64
+  #   MACOS_CERT_PASSWORD  mật khẩu file .p12
+  #   MACOS_SIGN_IDENTITY  tên chứng chỉ, VD "Developer ID Application: Ten Cong Ty (TEAMID)"
+  #   NOTARY_KEY_P8        khoá API App Store Connect (.p8) mã hoá base64
+  #   NOTARY_KEY_ID        Key ID;  NOTARY_ISSUER_ID  Issuer ID
   build-macos:
     name: Build macOS
     needs: test
     runs-on: macos-latest
+    env:
+      HAS_SIGN: ${{ secrets.MACOS_CERT_P12 != '' && secrets.NOTARY_KEY_P8 != '' }}
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
@@ -211,6 +219,29 @@ jobs:
         run: |
           V="$(sed -n -E 's/^version:[[:space:]]*([^[:space:]#]+).*/\1/p' pubspec.yaml | head -n1)"
           flutter build macos --release --dart-define=APP_VERSION="$V"
+      - name: Ký app (Developer ID + hardened runtime)
+        if: env.HAS_SIGN == 'true'
+        working-directory: apps/desktop
+        env:
+          CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
+          CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+        run: |
+          KC="$RUNNER_TEMP/sign.keychain-db"
+          echo "$CERT_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p ci "$KC"
+          security set-keychain-settings -lut 21600 "$KC"
+          security unlock-keychain -p ci "$KC"
+          security import "$RUNNER_TEMP/cert.p12" -P "$CERT_PASSWORD" -A -t cert -f pkcs12 -k "$KC"
+          security set-key-partition-list -S apple-tool:,apple: -s -k ci "$KC"
+          security list-keychains -d user -s "$KC" login.keychain-db
+          APP="$(ls -d build/macos/Build/Products/Release/*.app | head -n1)"
+          # Ký từ trong ra ngoài (framework / dylib trước, app sau) với hardened runtime + timestamp.
+          find "$APP/Contents" \( -name "*.framework" -o -name "*.dylib" -o -name "*.xpc" -o -name "*.app" \) -print0 \
+            | xargs -0 -I{} codesign --force --timestamp --options runtime --sign "$SIGN_IDENTITY" "{}"
+          codesign --force --timestamp --options runtime \
+            --entitlements macos/Runner/Release.entitlements --sign "$SIGN_IDENTITY" "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
       - name: Đóng gói .dmg
         working-directory: apps/desktop
         run: |
@@ -222,6 +253,22 @@ jobs:
           ln -s /Applications dmg-src/Applications
           hdiutil create -volname "Tram in EasyPOS" -srcfolder dmg-src -ov -format UDZO "build/installer/TramInEasyPOS-$V.dmg"
           ls -la build/installer
+      - name: Notarize + staple
+        if: env.HAS_SIGN == 'true'
+        working-directory: apps/desktop
+        env:
+          KEY_P8: ${{ secrets.NOTARY_KEY_P8 }}
+          KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+          SIGN_IDENTITY: ${{ secrets.MACOS_SIGN_IDENTITY }}
+        run: |
+          echo "$KEY_P8" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
+          for DMG in build/installer/*.dmg; do
+            codesign --force --timestamp --sign "$SIGN_IDENTITY" "$DMG"
+            xcrun notarytool submit "$DMG" --key "$RUNNER_TEMP/AuthKey.p8" --key-id "$KEY_ID" --issuer "$ISSUER_ID" --wait
+            xcrun stapler staple "$DMG"
+            spctl -a -t open --context context:primary-signature -v "$DMG"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: easypos-print-agent-macos-dmg
@@ -237,6 +284,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -264,3 +312,31 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           gh release create "$TAG" dist/* --title "Trạm in EasyPOS $TAG" --generate-notes
+      # Cập nhật kho apt: dựng lại trang (có kho apt) sau khi bản phát hành đã có .deb.
+      - name: Cập nhật kho apt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref master
+
+  # winget: gửi manifest bản mới lên microsoft/winget-pkgs. Cần secret WINGET_TOKEN (PAT có quyền
+  # public_repo) và gói đã được duyệt lần đầu (xem tool/winget/README.md). Thiếu token thì bỏ qua.
+  winget:
+    name: Cập nhật winget
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: release
+    runs-on: windows-latest
+    env:
+      HAS_TOKEN: ${{ secrets.WINGET_TOKEN != '' }}
+    steps:
+      - name: wingetcreate update
+        if: env.HAS_TOKEN == 'true'
+        shell: pwsh
+        env:
+          WINGET_TOKEN: ${{ secrets.WINGET_TOKEN }}
+          TAG: ${{ github.ref_name }}
+          REPO: ${{ github.repository }}
+        run: |
+          $v = $env:TAG.TrimStart('v')
+          $url = "https://github.com/$env:REPO/releases/download/$env:TAG/TramInEasyPOS-Setup-$v.exe"
+          Invoke-WebRequest https://aka.ms/wingetcreate/latest -OutFile wingetcreate.exe
+          ./wingetcreate.exe update EasyPOS.PrintAgent --version $v --urls $url --submit --token $env:WINGET_TOKEN
