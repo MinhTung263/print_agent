@@ -56,6 +56,14 @@
   .station { display:flex; gap:12px; align-items:center; padding:12px; border:1px solid var(--border); border-radius:12px; margin-bottom:8px; cursor:pointer; }
   .station.sel { border-color:var(--primary); background:var(--primary-soft); }
   .station .ic { width:44px; height:44px; border-radius:10px; background:var(--primary-soft); color:var(--primary); display:flex; align-items:center; justify-content:center; font-size:22px; flex:none; }
+  .plist { border:1px solid var(--border); border-radius:12px; overflow:hidden; background:var(--card); }
+  .plist .grp { padding:8px 12px; font-size:12px; font-weight:700; color:var(--muted); background:var(--bg); }
+  .plist label.pr { display:flex; align-items:center; gap:10px; padding:11px 12px; border-top:1px solid var(--border); cursor:pointer; font-weight:400; margin:0; }
+  .plist label.pr:first-of-type { border-top:0; }
+  .plist label.pr input { width:20px; height:20px; flex:none; margin:0; }
+  .plist label.pr .nm { flex:1; min-width:0; } .plist label.pr .st { font-size:12px; color:var(--muted); }
+  .plist label.pr.bad .st { color:var(--err); }
+  .plist .none { padding:14px 12px; color:var(--muted); font-size:13px; }
   .station .t { font-weight:700; } .station .s { color:var(--muted); font-size:12px; }
   .grow { flex:1; min-width:0; }
   .timeline { margin:12px 0 0; padding:0; list-style:none; }
@@ -131,7 +139,7 @@
       <div class="hint" id="temInfo" style="margin:-4px 0 12px"></div>
     </div>
     <div class="row field">
-      <div><label for="printer">Máy in</label><select id="printer" disabled><option>Chọn Trạm in trước</option></select>
+      <div><label>Máy in <span class="hint" style="font-weight:400">(tick nhiều máy để in cùng lúc)</span></label><div id="printer" class="plist"><div class="none">Chọn Trạm in trước</div></div>
         <div class="hint" id="printerHint" hidden style="color:var(--warn);margin-top:6px"></div></div>
       <div id="paperBox"><label for="paper">Khổ giấy</label><select id="paper"><option value="size58">58mm</option><option value="size80">80mm</option></select></div>
       <div style="flex:.5"><label for="copies">Số bản</label><input type="number" id="copies" min="1" max="10" value="1"></div>
@@ -159,7 +167,12 @@
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pill = (cls, t) => `<span class="pill ${cls}">${esc(t)}</span>`;
-const BROKER = 'wss://broker.emqx.io:8084/mqtt';
+// Broker: mặc định công khai (ở Mỹ, chậm). Dùng broker riêng ở gần: mở trang với `?broker=wss://mqtt.example.com/mqtt`
+// (kèm `&user=..&pass=..` nếu có mật khẩu) — trang nhớ lại cho lần sau; `?broker=` (rỗng) để về mặc định.
+const QS = new URLSearchParams(location.search);
+for (const k of ['broker', 'user', 'pass']) if (QS.has(k)) { try { QS.get(k) ? localStorage.setItem('mq_' + k, QS.get(k) ) : localStorage.removeItem('mq_' + k); } catch (_) {} }
+const mq = (k) => { try { return localStorage.getItem('mq_' + k) || ''; } catch (_) { return ''; } };
+const BROKER = mq('broker') || 'wss://broker.emqx.io:8084/mqtt';
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (_) {} } };
 
 let client = null, ch = null, selected = store.get('station') || null, seq = Date.now().toString(36);
@@ -218,7 +231,7 @@ async function connect() {
   stations.clear(); loadCachedStations(key); renderStations(); updatePrinters();
   ch = await PrintRelay.channel(key);
   $('shopStatus').innerHTML = pill('warn', 'Đang kết nối…');
-  client = mqtt.connect(BROKER, { clientId: 'webtest_' + PrintRelay.randomHex(6), clean: true, reconnectPeriod: 3000, connectTimeout: 10000, protocolVersion: 4 });
+  client = mqtt.connect(BROKER, { username: mq('user') || undefined, password: mq('pass') || undefined, clientId: 'webtest_' + PrintRelay.randomHex(6), clean: true, reconnectPeriod: 3000, connectTimeout: 10000, protocolVersion: 4 });
   client.on('connect', () => {
     $('shopStatus').innerHTML = pill('ok', 'Đã kết nối') + ` <span class="hint">${esc(key)}</span>`;
     $('shopForm').hidden = true; $('btnChange').hidden = false;
@@ -336,48 +349,76 @@ function renderStations() {
     box.appendChild(a);
   }
 }
-let paperFor = null, printerSig = '', printerStation = null;
+let paperFor = null, printerSig = '';
+// Máy in đang tick: khoá `mã trạm|loại:địa chỉ`. Nhớ qua lần tải lại trang.
+let picked = new Set(readJson('picked', []));
+const savePicked = () => store.set('picked', JSON.stringify([...picked]));
+const pickKey = (sid, o) => `${sid}|${optKey(o)}`;
+// Trạm đang sống (cùng bộ lọc với danh sách trạm): máy in của MỌI trạm hiện chung một danh sách để tick.
+function liveStations() {
+  const now = Date.now(), replaced = PrintRelay.replacedStationIds(stations);
+  return [...stations].filter(([id, i]) => !(replaced.has(id) && id !== selected) && (PrintRelay.stationFresh(i, now) || i._cached || id === selected));
+}
+// Các máy in cùng loại phiếu của mọi trạm sống: [{sid, info, opt}].
+let printerRows = [];
 function updatePrinters() {
-  const sel = $('printer'), i = selected && stations.get(selected);
-  const all = i ? PrintRelay.printerOptions(i) : [];
-  // Chỉ máy in ĐÚNG LOẠI với phiếu đang in: hoá đơn gửi tới máy in tem (hoặc tem tới máy hoá đơn)
-  // không ra gì — phải nói rõ thay vì để người dùng chọn nhầm.
+  const box = $('printer'), cur = selected && stations.get(selected);
   const wantLabel = typeof isLabel === 'function' && isLabel();
-  const opts = all.filter((o) => !!o.isLabel === wantLabel);
-  // Danh sách không đổi (tin ping / trạng thái đến liên tục) thì KHÔNG dựng lại: không mất máy đã chọn.
-  const sig = `${selected}|${wantLabel}|` + opts.map((o) => optKey(o) + o.label).join(';') + `|${all.length}`;
+  const groups = [];
+  let totalAll = 0;
+  for (const [sid, info] of liveStations()) {
+    const all = PrintRelay.printerOptions(info); totalAll += all.length;
+    const opts = all.filter((o) => !!o.isLabel === wantLabel);
+    if (opts.length) groups.push({ sid, info, opts });
+  }
+  // Trạm đang chọn lên đầu, rồi trạm có máy kết nối nhiều hơn.
+  groups.sort((x, y) => (y.sid === selected) - (x.sid === selected) || y.opts.filter((o) => o.connected).length - x.opts.filter((o) => o.connected).length);
+  printerRows = groups.flatMap((g) => g.opts.map((opt) => ({ sid: g.sid, info: g.info, opt })));
+  // Danh sách không đổi (tin ping / trạng thái đến liên tục) thì KHÔNG dựng lại: không mất máy đã tick.
+  const sig = `${selected}|${wantLabel}|` + printerRows.map((r) => pickKey(r.sid, r.opt) + r.opt.label + r.opt.connected).join(';');
   if (sig !== printerSig) {
     printerSig = sig;
-    // Đổi trạm in: chọn máy ĐANG KẾT NỐI để in luôn (ưu tiên máy đã dùng lần trước nếu nó đang kết nối);
-    // cùng trạm thì giữ máy người dùng đã chọn dù danh sách vừa cập nhật.
-    const stationChanged = printerStation !== selected;
-    printerStation = selected;
-    let keep = sel._opts && sel._opts[+sel.value] ? optKey(sel._opts[+sel.value]) : printerKey;
-    if (stationChanged || !opts.some((o) => optKey(o) === keep)) {
-      const ok = opts.filter((o) => o.connected);
-      keep = optKey(ok.find((o) => optKey(o) === printerKey) || ok[0] || opts.find((o) => optKey(o) === printerKey) || opts[0]);
+    // Bỏ tick máy không còn; chưa tick máy nào thì tự tick máy đang kết nối của trạm đang chọn.
+    const valid = new Set(printerRows.map((r) => pickKey(r.sid, r.opt)));
+    for (const k of [...picked]) if (!valid.has(k)) picked.delete(k);
+    if (!picked.size) {
+      const first = printerRows.find((r) => r.opt.connected && r.sid === selected) || printerRows.find((r) => r.opt.connected);
+      if (first) picked.add(pickKey(first.sid, first.opt));
     }
-    sel.innerHTML = opts.length ? opts.map((o, k) => `<option value="${k}">${esc(o.label)}</option>`).join('')
-      : `<option>${!i ? 'Chọn Trạm in trước' : all.length ? `Trạm in này chưa có máy in ${wantLabel ? 'tem' : 'hoá đơn'}` : 'Trạm in này chưa có máy in'}</option>`;
-    sel.disabled = !opts.length; sel._opts = opts;
-    const at = opts.findIndex((o) => optKey(o) === keep);
-    if (at >= 0) sel.value = String(at);
+    box.innerHTML = '';
+    if (!groups.length) {
+      box.innerHTML = `<div class="none">${!stations.size ? 'Chọn Trạm in trước' : totalAll ? `Chưa có máy in ${wantLabel ? 'tem' : 'hoá đơn'}` : 'Trạm in chưa có máy in'}</div>`;
+    }
+    for (const g of groups) {
+      const h = document.createElement('div'); h.className = 'grp';
+      h.textContent = (g.info.name || 'Máy Agent') + (g.sid === selected ? ' · đang chọn' : '') + (isLocalStation(g.info) ? ' · máy này' : '');
+      box.appendChild(h);
+      for (const opt of g.opts) {
+        const key = pickKey(g.sid, opt), l = document.createElement('label');
+        l.className = 'pr' + (opt.connected ? '' : ' bad');
+        l.innerHTML = `<input type="checkbox"${picked.has(key) ? ' checked' : ''}><span class="nm">${esc(opt.name || opt.label)}<div class="st">${esc(opt.type === 'builtin' ? 'Máy in của trạm' : opt.type === 'usb' ? 'USB' : opt.ip || 'Mạng LAN')}</div></span><span class="st">${opt.connected ? 'Sẵn sàng' : 'Chưa kết nối'}</span>`;
+        l.querySelector('input').onchange = (e) => { e.target.checked ? picked.add(key) : picked.delete(key); savePicked(); updatePrinters(); };
+        box.appendChild(l);
+      }
+    }
+    savePicked();
   }
-  const other = all.filter((o) => !!o.isLabel !== wantLabel);
+  const other = cur ? PrintRelay.printerOptions(cur).filter((o) => !!o.isLabel !== wantLabel) : [];
   const hint = $('printerHint');
   if (hint) {
-    hint.hidden = !(i && !opts.length && other.length);
+    hint.hidden = !(cur && !groups.length && other.length);
     hint.textContent = `Trạm in này chỉ có ${wantLabel ? 'máy in hoá đơn' : 'máy in tem'} (${other.map((o) => o.name).filter(Boolean).join(', ') || 'máy in của trạm'}) — ${wantLabel ? 'đổi "Loại phiếu" sang Hoá đơn để in' : 'đổi "Loại phiếu" sang Tem để in'}.`;
   }
   // Khổ giấy theo máy in của trạm: chỉ đặt khi VỪA đổi trạm, không đè lựa chọn của người dùng.
-  if (i && paperFor !== selected && i.builtIn && i.builtIn.paper) {
+  if (cur && paperFor !== selected && cur.builtIn && cur.builtIn.paper) {
     paperFor = selected;
-    $('paper').value = Number(i.builtIn.paper) >= 80 || i.builtIn.paper === 'size80' ? 'size80' : 'size58';
+    $('paper').value = Number(cur.builtIn.paper) >= 80 || cur.builtIn.paper === 'size80' ? 'size80' : 'size58';
     refreshPreview();
   }
-  $('btnPrint').disabled = !opts.length || !client || printUi.busy;
+  const n = printerRows.filter((r) => picked.has(pickKey(r.sid, r.opt))).length;
+  if (!printUi.busy) $('btnPrint').textContent = n > 1 ? `In thử (${n} máy)` : 'In thử';
+  $('btnPrint').disabled = !n || !client || printUi.busy;
 }
-$('printer').addEventListener('change', () => { const o = $('printer')._opts?.[+$('printer').value]; if (o) { printerKey = optKey(o); store.set('printerKey', printerKey); } });
 
 // ---------- Phiếu thử ----------
 function drawReceipt() {
@@ -545,16 +586,32 @@ const printUi = {
   },
 };
 
+// Một lần bấm In có thể gửi tới NHIỀU máy cùng lúc: gom kết quả từng máy, xong hết mới báo tổng.
+const batch = {
+  total: 0, ok: 0, err: 0, warn: 0, single: '',
+  reset(n) { this.total = n; this.ok = this.err = this.warn = 0; this.single = ''; },
+  settle(kind, text) {   // kind: ok | err | warn
+    this[kind]++; if (this.total === 1) this.single = text;
+    if (this.ok + this.err + this.warn < this.total) {
+      $('progText').textContent = `Đã xong ${this.ok + this.err + this.warn}/${this.total} máy…`; return;
+    }
+    if (this.total === 1) return printUi.finish(kind, text);
+    const all = this.total, parts = [`${this.ok}/${all} máy đã in`];
+    if (this.warn) parts.push(`${this.warn} máy chờ giấy`);
+    if (this.err) parts.push(`${this.err} máy lỗi`);
+    printUi.finish(this.err === all ? 'err' : this.err || this.warn ? 'warn' : 'ok', parts.join(' · '));
+  },
+};
 function jobProgress(jobId, v) {
   const j = jobs.get(jobId); if (!j) return;
   clearTimeout(j.timer);
   const cls = v === 'done' ? 'ok' : v === 'failed' ? 'err' : v === 'held' ? 'warn' : 'info';
-  line(jobId, `${STATUS_TEXT[v] || v} (+${Math.round(performance.now() - j.t0)}ms)`, cls);
+  line(jobId, `${j.tag}${STATUS_TEXT[v] || v} (+${Math.round(performance.now() - j.t0)}ms)`, cls);
   if (v === 'printing') printUi.go(3);
-  else if (v === 'done') printUi.finish('ok', 'Đã in xong');
-  else if (v === 'failed') printUi.finish('err', 'In lỗi — kiểm tra máy in');
-  else if (v === 'held') printUi.finish('warn', 'Máy in hết giấy / mở nắp — sẽ tự in khi sẵn sàng');
-  if (v === 'done' || v === 'failed') jobs.delete(jobId);
+  else if (v === 'done') batch.settle('ok', 'Đã in xong');
+  else if (v === 'failed') batch.settle('err', 'In lỗi — kiểm tra máy in');
+  else if (v === 'held') batch.settle('warn', 'Máy in hết giấy / mở nắp — sẽ tự in khi sẵn sàng');
+  if (v === 'done' || v === 'failed' || v === 'held') jobs.delete(jobId);
 }
 // In THẲNG tới Agent chạy cùng máy qua cổng web `POST /v1/print` (chỉ phiếu hoá đơn). Trả `null` khi không đi được
 // đường này (Agent không cho phép trang, máy in không có trong danh sách, lỗi mạng...) — nơi gọi quay về đường cloud.
@@ -574,41 +631,56 @@ async function printLocal(i, opt, imageBase64, paper, copies, beep) {
   } catch (_) { localAgent = null; return null; }
 }
 
-$('btnPrint').onclick = async () => {
-  const b = $('btnPrint'), i = selected && stations.get(selected), opt = $('printer')._opts?.[+$('printer').value];
-  if (!i || !opt || !client || b.disabled) return;
-  const tClick0 = performance.now();
-  printUi.start();
+// Gửi phiếu tới MỘT máy in (của trạm `i`). Lỗi của máy này không ảnh hưởng máy khác.
+async function sendTo(i, opt, ctx, tag) {
   try {
     let job;
     if (isLabel()) {
-      // Mỗi hàng tem một ảnh (không có tiền tố data:), Trạm in co về đúng khổ giấy.
-      const size = temSize(), cups = Math.max(1, +$('cups').value || 1), list = TeaLabel.rows(cups, size, temTpl());
-      const images = list.map((row, n) => TeaLabel.drawRow(document.createElement('canvas'), size, row, temInfo(n * size.count, cups), temTpl()).toDataURL('image/png').split(',')[1]);
-      job = PrintRelay.labelJob({ images, printer: opt, stationId: i.id, labelSize: size.name, copies: +$('copies').value || 1, spec: size });
+      job = PrintRelay.labelJob({ images: ctx.images, printer: opt, stationId: i.id, labelSize: ctx.size.name, copies: +$('copies').value || 1, spec: ctx.size });
     } else {
-      const image = await monoPng1Base64($('cv'));
-      const local = await printLocal(i, opt, image, $('paper').value, +$('copies').value || 1, $('beep').checked);
+      const local = await printLocal(i, opt, ctx.image, $('paper').value, +$('copies').value || 1, $('beep').checked);
       if (local) {
         printUi.go(2);
         const txt = { done: 'Đã in xong', held: 'Máy in hết giấy / mở nắp — Trạm in sẽ tự in khi sẵn sàng', failed: 'In lỗi' + (local.message ? ': ' + local.message : ' — kiểm tra máy in') }[local.status];
-        line(local.jobId, `${txt} · gửi thẳng tới Agent cùng máy (${local.ms}ms)`, local.status === 'done' ? 'ok' : local.status === 'held' ? 'warn' : 'err');
-        printUi.finish(local.status === 'done' ? 'ok' : local.status === 'held' ? 'warn' : 'err', txt);
-        seq = Date.now().toString(36); refreshPreview();
+        const kind = local.status === 'done' ? 'ok' : local.status === 'held' ? 'warn' : 'err';
+        line(local.jobId, `${tag}${txt} · gửi thẳng tới Agent cùng máy (${local.ms}ms)`, kind);
+        batch.settle(kind, txt);
         return;
       }
-      job = PrintRelay.receiptJob({ imageBase64: image, printer: opt, stationId: i.id, paper: $('paper').value, copies: +$('copies').value || 1, beep: $('beep').checked });
+      job = PrintRelay.receiptJob({ imageBase64: ctx.image, printer: opt, stationId: i.id, paper: $('paper').value, copies: +$('copies').value || 1, beep: $('beep').checked });
     }
     printUi.go(1);
     const jobId = PrintRelay.randomHex(8);
-    jobs.set(jobId, { t0: performance.now(), timer: setTimeout(() => { line(jobId, 'Chưa thấy Trạm in phản hồi sau 20 giây — kiểm tra Trạm in còn bật và cùng công ty', 'err'); jobs.delete(jobId); printUi.finish('err', 'Trạm in không phản hồi'); }, 20000) });
+    jobs.set(jobId, { tag, t0: performance.now(), timer: setTimeout(() => { line(jobId, `${tag}Chưa thấy Trạm in phản hồi sau 20 giây — kiểm tra Trạm in còn bật và cùng công ty`, 'err'); jobs.delete(jobId); batch.settle('err', 'Trạm in không phản hồi'); }, 20000) });
     const tEnc = performance.now();
     const body = await PrintRelay.encrypt(ch, job);
     const tPub = performance.now();
     await new Promise((r, e) => client.publish(`${ch.root}/jobs/${jobId}`, body, { qos: 1 }, (err) => (err ? e(err) : r())));
     printUi.go(2);
     // Thời gian từng bước phía trang web (để biết chậm ở đâu: dựng ảnh / mã hoá / broker nhận lệnh).
-    line(jobId, STATUS_TEXT.pending + ` → ${i.name || 'Trạm in'} (${Math.round(body.length / 1024)}KB) · dựng ảnh ${Math.round(tClick0 ? tEnc - tClick0 : 0)}ms, mã hoá ${Math.round(tPub - tEnc)}ms, broker nhận ${Math.round(performance.now() - tPub)}ms`, 'info');
+    line(jobId, `${tag}${STATUS_TEXT.pending} → ${i.name || 'Trạm in'} (${Math.round(body.length / 1024)}KB) · mã hoá ${Math.round(tPub - tEnc)}ms, broker nhận ${Math.round(performance.now() - tPub)}ms`, 'info');
+  } catch (e) {
+    line('x' + Date.now() + Math.random(), `${tag}Lỗi gửi lệnh: ${e.message || e}`, 'err');
+    batch.settle('err', 'Lỗi gửi lệnh');
+  }
+}
+
+$('btnPrint').onclick = async () => {
+  const b = $('btnPrint'), targets = printerRows.filter((r) => picked.has(pickKey(r.sid, r.opt)));
+  if (!targets.length || !client || b.disabled) return;
+  printUi.start(); batch.reset(targets.length);
+  try {
+    const ctx = {};
+    if (isLabel()) {
+      // Mỗi hàng tem một ảnh (không có tiền tố data:), Trạm in co về đúng khổ giấy. Dựng một lần cho mọi máy.
+      const size = temSize(), cups = Math.max(1, +$('cups').value || 1), list = TeaLabel.rows(cups, size, temTpl());
+      ctx.size = size;
+      ctx.images = list.map((row, n) => TeaLabel.drawRow(document.createElement('canvas'), size, row, temInfo(n * size.count, cups), temTpl()).toDataURL('image/png').split(',')[1]);
+    } else {
+      ctx.image = await monoPng1Base64($('cv'));
+    }
+    // Gửi SONG SONG tới mọi máy đã tick — không máy nào phải chờ máy khác.
+    await Promise.all(targets.map((r) => sendTo(r.info, r.opt, ctx, targets.length > 1 ? `[${r.opt.name || r.opt.label}] ` : '')));
     seq = Date.now().toString(36); refreshPreview();
   } catch (e) {
     line('x' + Date.now(), 'Lỗi gửi lệnh: ' + (e.message || e), 'err');

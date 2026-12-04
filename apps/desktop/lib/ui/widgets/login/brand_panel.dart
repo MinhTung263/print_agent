@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../agent_theme.dart';
+import '../../glass/glass_tokens.dart';
 
 /// Cột giới thiệu (màn rộng): nền gradient, biểu tượng Agent, 3 ý chính.
 class BrandPanel extends StatelessWidget {
@@ -9,8 +10,10 @@ class BrandPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
+      margin: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(GlassRadius.sheet),
+        gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [Color(0xFF6D3AF0), Color(0xFF1F6FEB)],

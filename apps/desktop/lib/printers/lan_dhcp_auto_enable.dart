@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:printer_label/desktop.dart' show XprinterUdp;
 import 'package:printer_label/printer_label.dart';
 
 /// Kết quả [LanDhcpAutoEnable.ensure].
@@ -101,7 +102,27 @@ class LanDhcpAutoEnable {
   // ── Mặc định (máy in thật) ────────────────────────────────────────────────
   static Future<LanPrinterNetInfo?> _defaultReadInfo(String ip) async =>
       await PrinterLabel.queryHttpNetInfo(ip) ??
-      await PrinterLabel.queryXpUdpInfo(ip);
+      await PrinterLabel.queryXpUdpInfo(ip) ??
+      await broadcastInfo(ip);
+
+  /// IP bị thiết bị khác trùng ARP thì hỏi thẳng (unicast) có thể trúng nhầm máy / im lặng:
+  /// hỏi bằng UDP broadcast — máy in tự khai MAC của chính nó — rồi chọn máy khai [ip].
+  /// Cấu hình sau đó gửi theo MAC nên tới đúng máy dù IP đang trùng.
+  static Future<LanPrinterNetInfo?> broadcastInfo(String ip) async {
+    final found = await XprinterUdp.find();
+    for (final f in found) {
+      if (f.ip == ip) {
+        return LanPrinterNetInfo(
+          mac: f.mac,
+          ip: f.ip,
+          mask: f.mask,
+          gateway: f.gateway,
+          dhcp: f.dhcp,
+        );
+      }
+    }
+    return null;
+  }
 
   static Future<bool> _defaultEnable(String ip, LanPrinterNetInfo info) async {
     // Máy có trang cấu hình web (HPRT...): bật qua trang đó. Máy khác (Xprinter...): lệnh UDP theo MAC.

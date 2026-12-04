@@ -34,6 +34,10 @@ class _AgentNameSheetState extends State<AgentNameSheet> {
   late final _name = TextEditingController(text: _original)
     ..addListener(_onChanged);
 
+  late final String _originalZone = PrintAgentUi.station.zone;
+  late final _zone = TextEditingController(text: _originalZone)
+    ..addListener(_onChanged);
+
   void _onChanged() => setState(() {});
 
   @override
@@ -41,14 +45,27 @@ class _AgentNameSheetState extends State<AgentNameSheet> {
     _name
       ..removeListener(_onChanged)
       ..dispose();
+    _zone
+      ..removeListener(_onChanged)
+      ..dispose();
     super.dispose();
   }
 
   Future<void> _save() async {
     if (_name.text.trim().isEmpty) return;
-    await PrintAgentUi.station.setName(_name.text.trim());
+    final station = PrintAgentUi.station;
+    if (_name.text.trim() != _original.trim()) {
+      await station.setName(_name.text.trim());
+    }
+    if (_zone.text.trim() != _originalZone.trim()) {
+      await station.setZone(_zone.text.trim());
+    }
     Get.back<void>();
   }
+
+  void _pickZone(String key) => _zone
+    ..text = key.tr
+    ..selection = TextSelection.collapsed(offset: key.tr.length);
 
   void _pick(String key) => _name
     ..text = key.tr
@@ -126,9 +143,36 @@ class _AgentNameSheetState extends State<AgentNameSheet> {
                 ),
             ],
           ),
+          BaseInput(
+            model: BaseInputModel(
+              controller: _zone,
+              label: LocaleKeys.printerSetting_agentZoneTitle,
+            ),
+          ),
+          const AppText(
+            LocaleKeys.printerSetting_agentZoneHint,
+            variant: .caption,
+            tone: .secondary,
+            maxLines: 2,
+          ),
+          Wrap(
+            spacing: AppSpace.sm,
+            runSpacing: AppSpace.sm,
+            children: [
+              for (final key in AgentNameSheet._suggestions)
+                _Chip(
+                  text: key.tr,
+                  selected: _zone.text.trim() == key.tr,
+                  onTap: () => _pickZone(key),
+                ),
+            ],
+          ),
           BaseButton(
-            // Chỉ bấm được khi đã đổi tên (chưa đổi gì thì không có gì để lưu).
-            onPressed: current.isEmpty || current == _original.trim()
+            // Chỉ bấm được khi đã đổi tên hoặc khu vực (chưa đổi gì thì không có gì để lưu).
+            onPressed:
+                current.isEmpty ||
+                    (current == _original.trim() &&
+                        _zone.text.trim() == _originalZone.trim())
                 ? null
                 : () => unawaited(_save()),
             title: LocaleKeys.printerSetting_agentNameSave,

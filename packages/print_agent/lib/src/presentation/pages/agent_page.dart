@@ -258,11 +258,100 @@ class _AgentPageState extends State<AgentPage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final cloud = AgentCloudInfo(_cloud);
+    final customLayout = PrintAgentUi.pageLayout;
+    Widget mapCard(bool isAgent) => BaseCard.section(
+      child: AppColumn(
+        mainAxisSize: MainAxisSize.min,
+        spacing: AppSpace.sm,
+        children: [
+          AgentMapHeader(
+            isAgent: isAgent,
+            onRefresh: () => unawaited(_reload(check: true)),
+            offlineAgents: () => _offlineAgents().length,
+            onClearOffline: () => unawaited(_clearOfflineAgents()),
+            onArrange: () =>
+                unawaited(AgentMapArrangeSheet.show(isAgent: isAgent)),
+          ),
+          if (isAgent) const AgentActivityBanner(),
+          isAgent
+              ? AgentPrintersMap(ssid: _ssid, ips: _ips, cloud: cloud)
+              : SenderAgentsMap(
+                  ssid: _ssid,
+                  ips: _ips,
+                  cloud: cloud,
+                  agents: _agents,
+                ),
+        ],
+      ),
+    );
+    if (customLayout != null) {
+      return BaseScaffoldHelper(
+        appBar: const BaseAppBar(
+          title: LocaleKeys.printerSetting_agentDashboard,
+        ),
+        body: ValueListenableBuilder<bool>(
+          valueListenable: _relay.isStation,
+          builder: (_, isAgent, _) => customLayout(
+            AgentPageParts(
+              toggle: const PrintStationToggle(),
+              map: AppColumn(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: ShareDimens.itemSpacing,
+                children: [
+                  mapCard(isAgent),
+                  if (isAgent) const AgentJobLogCard(),
+                ],
+              ),
+              mapCard: mapCard(isAgent),
+              jobLog: isAgent ? const AgentJobLogCard() : null,
+              stats: isAgent ? AgentStatsCard(autoRestart: _autoRestart) : null,
+              doctor: isAgent ? AgentDoctorCard(cloud: cloud) : null,
+              routing: isAgent && PrintAgentUi.printRouting != null
+                  ? AgentPrintRoutingCard(store: PrintAgentUi.printRouting!)
+                  : null,
+              extras: [if (isAgent) ...widget.agentSide, ...widget.side],
+            ),
+          ),
+        ),
+      );
+    }
     return BaseScaffoldHelper(
       appBar: const BaseAppBar(title: LocaleKeys.printerSetting_agentDashboard),
       body: ValueListenableBuilder<bool>(
         valueListenable: _relay.isStation,
         builder: (_, isAgent, _) => AgentLayout(
+          // Điện thoại: chia màn dài thành 3 mục chuyển bằng thanh công tắc.
+          phoneTabs: !isAgent
+              ? const []
+              : [
+                  AgentLayoutTab(
+                    label: LocaleKeys.printerSetting_tabPrinters.tr,
+                    icon: Icons.print_rounded,
+                    children: [const PrintStationToggle(), mapCard(isAgent)],
+                  ),
+                  AgentLayoutTab(
+                    label: LocaleKeys.printerSetting_tabJobs.tr,
+                    icon: Icons.receipt_long_rounded,
+                    children: [
+                      const AgentJobLogCard(),
+                      AgentDoctorCard(cloud: cloud),
+                    ],
+                  ),
+                  AgentLayoutTab(
+                    label: LocaleKeys.printerSetting_tabSettings.tr,
+                    icon: Icons.tune_rounded,
+                    children: [
+                      AgentStatsCard(autoRestart: _autoRestart),
+                      if (PrintAgentUi.printRouting != null)
+                        AgentPrintRoutingCard(
+                          store: PrintAgentUi.printRouting!,
+                        ),
+                      ...widget.agentSide,
+                      ...widget.side,
+                    ],
+                  ),
+                ],
           // Công tắc chính — luôn ở đầu, không bị các thẻ khác đẩy xuống.
           top: const PrintStationToggle(),
           map: AppColumn(
@@ -270,32 +359,7 @@ class _AgentPageState extends State<AgentPage> with WidgetsBindingObserver {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: ShareDimens.itemSpacing,
             children: [
-              BaseCard.section(
-                child: AppColumn(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: AppSpace.sm,
-                  children: [
-                    AgentMapHeader(
-                      isAgent: isAgent,
-                      onRefresh: () => unawaited(_reload(check: true)),
-                      offlineAgents: () => _offlineAgents().length,
-                      onClearOffline: () => unawaited(_clearOfflineAgents()),
-                      onArrange: () => unawaited(
-                        AgentMapArrangeSheet.show(isAgent: isAgent),
-                      ),
-                    ),
-                    if (isAgent) const AgentActivityBanner(),
-                    isAgent
-                        ? AgentPrintersMap(ssid: _ssid, ips: _ips, cloud: cloud)
-                        : SenderAgentsMap(
-                            ssid: _ssid,
-                            ips: _ips,
-                            cloud: cloud,
-                            agents: _agents,
-                          ),
-                  ],
-                ),
-              ),
+              mapCard(isAgent),
               // Lệnh in gần đây ngay dưới sơ đồ (tablet: cùng cột trái) — dễ
               // thấy hơn khi nằm cuối cột cài đặt.
               if (isAgent) const AgentJobLogCard(),

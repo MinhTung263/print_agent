@@ -1,18 +1,21 @@
 import 'package:flutter/material.dart';
 
-/// Màu + kiểu dùng chung — CÙNG design system app EasyPOS (xanh #0074BD, nút /
-/// ô nhập bo 8, nút cao 44) để màn máy tính đồng bộ với app.
+import 'glass/glass_surface.dart';
+import 'glass/glass_tokens.dart';
+
+/// Màu + kiểu dùng chung. Giữ xanh EasyPOS #0074BD và tím Agent; hình khối theo
+/// ngôn ngữ "kính" (nút viên thuốc cao 44, ô nhập bo 12, thẻ bo 20) — xem `glass/`.
 abstract final class AgentColors {
   static const primary = Color(0xFF0074BD);
   static const agent = Color(0xFF8443F7);
   static const success = Color(0xFF16A34A);
   static const warning = Color(0xFFF59E0B);
   static const error = Color(0xFFDC2626);
-  static const bg = Color(0xFFF3F5F9);
+  static const bg = GlassColors.page;
   static const card = Colors.white;
-  static const border = Color(0xFFE5E8EF);
+  static const border = Color(0x14000000);
   static const text = Color(0xFF111827);
-  static const textSecondary = Color(0xFF6B7280);
+  static const textSecondary = Color(0xFF5F6B7C);
   static const muted = Color(0xFF9CA3AF);
 }
 
@@ -25,6 +28,8 @@ ThemeData agentTheme() {
       surface: AgentColors.card,
     ),
     scaffoldBackgroundColor: AgentColors.bg,
+    splashFactory: NoSplash.splashFactory,
+    highlightColor: Colors.transparent,
   );
   return base.copyWith(
     textTheme: base.textTheme.apply(
@@ -47,37 +52,40 @@ ThemeData agentTheme() {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        minimumSize: const Size(0, 44),
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        minimumSize: const Size(0, 38),
+        padding: const EdgeInsets.symmetric(horizontal: 18),
         shape: _buttonShape,
         textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        minimumSize: const Size(0, 44),
+        minimumSize: const Size(0, 38),
         shape: _buttonShape,
         textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
       ),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: AgentColors.bg,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(GlassRadius.sheet),
+      ),
     ),
   );
 }
 
+/// Nút kiểu macOS: hình chữ nhật bo nhẹ (không phải viên thuốc).
 final _buttonShape = RoundedRectangleBorder(
-  borderRadius: BorderRadius.circular(8),
+  borderRadius: BorderRadius.circular(10),
 );
 
 OutlineInputBorder _inputBorder(Color color, [double width = 1]) =>
     OutlineInputBorder(
-      borderRadius: BorderRadius.circular(8),
+      borderRadius: BorderRadius.circular(GlassRadius.control),
       borderSide: BorderSide(color: color, width: width),
     );
 
-/// Thẻ trắng bo góc, viền mảnh.
+/// Thẻ trắng bo 20, bóng nhẹ, không viền.
 class AgentCard extends StatelessWidget {
   const AgentCard({
     super.key,
@@ -89,17 +97,8 @@ class AgentCard extends StatelessWidget {
   final EdgeInsets padding;
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: padding,
-      decoration: BoxDecoration(
-        color: AgentColors.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AgentColors.border),
-      ),
-      child: child,
-    );
-  }
+  Widget build(BuildContext context) =>
+      GlassCard(padding: padding, child: child);
 }
 
 /// Tiêu đề nhỏ của một nhóm.

@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:print_agent_core/print_agent_core.dart';
 import 'package:printer_label/printer_label.dart';
 
+import '../domain/agent_identity.dart';
+import '../domain/agent_zone.dart';
 import '../domain/entities/agent_printer_ref.dart';
 import '../domain/entities/peer_built_in_printer.dart';
 import '../domain/ports/agent_host.dart';
@@ -11,6 +13,7 @@ import '../domain/ports/agent_job_printer.dart';
 import '../l10n/agent_locale_keys.dart';
 import '../print_agent_module.dart';
 import 'agent_device_name.dart';
+import 'known_agents.dart';
 import 'peer_built_in_printers.dart';
 
 /// Máy gửi: in qua máy Agent khi máy này không in thẳng được (khác mạng, 4G,
@@ -135,11 +138,37 @@ class AgentSender<P extends AgentPrinterRef> {
   }) async {
     final target = _target(printer);
     if (target == null) return null;
-    final result = await _relay().relay(
+    var result = await _relay().relay(
       target,
       () => build(target),
       force: force,
     );
+    // Trạm đích đã tắt (không báo "đã nhận", lệnh đã gỡ khỏi hàng đợi nên chưa in
+    // gì): máy in tích hợp của trạm thuộc một khu vực thì chuyển sang trạm khác CÙNG
+    // khu vực — bếp vẫn in khi một trạm bếp tắt. Không thử lại với lỗi khác (có thể
+    // đã in dở).
+    if (result == PrintRelayResult.noResponse) {
+      final backup = await _zoneBackup(target);
+      if (backup != null) {
+        final altTarget = PrintRelayPrinter.stationBuiltIn(
+          stationId: '${backup['id']}',
+          name: target.name,
+        );
+        PrintAgentModule.host.notify(
+          LocaleKeys.printerSetting_zoneBackupUsedTr(
+            from: _stationName(target.stationId),
+            to: AgentIdentity.ofStation(backup),
+            zone: AgentZone.of(backup),
+          ),
+          level: AgentNoticeLevel.warning,
+        );
+        result = await _relay().relay(
+          altTarget,
+          () => build(altTarget),
+          force: force,
+        );
+      }
+    }
     final error = switch (result) {
       PrintRelayResult.failed => LocaleKeys.printerSetting_remotePrintFailedTr(
         printerName: _printer.messageName(printer),
@@ -172,6 +201,22 @@ class AgentSender<P extends AgentPrinterRef> {
     return result == null ? null : result == PrintRelayResult.done;
   }
 
+  /// Trạm dự phòng cùng khu vực cho trạm đích [target] (máy in tích hợp); `null` khi
+  /// đích không phải máy in tích hợp của trạm / trạm chưa phân khu vực / không có trạm hợp.
+  Future<Map<Object?, Object?>?> _zoneBackup(PrintRelayPrinter target) async {
+    final id = target.stationId;
+    if (id == null || !target.isBuiltIn) return null;
+    final lost = KnownAgents.items.where((k) => k.id == id).firstOrNull?.info;
+    if (lost == null) return null;
+    final online = await _relay().currentStations();
+    return AgentZone.builtInBackup(lost: lost, online: online);
+  }
+
+  String _stationName(String? id) {
+    final info = KnownAgents.items.where((k) => k.id == id).firstOrNull?.info;
+    return info == null ? '' : AgentIdentity.ofStation(info);
+  }
+
   /// "In lại": gửi lại qua Agent (kèm tiến trình in). Không còn Agent nào trực
   /// tuyến thì báo rõ.
   Future<void> _retry(
@@ -202,17 +247,29 @@ class AgentSender<P extends AgentPrinterRef> {
     ];
     if (enabled.isEmpty) return const [];
     // Lần đầu sau khi mở app chờ chút cho danh sách Agent về.
-    final online = await _relay().currentStations();
+    final online = await _relay().currentStations(
+      firstWait: const Duration(seconds: 4),
+    );
     PeerBuiltInPrinters.sync(online);
     final onlineIds = {for (final s in online) s['id']};
+    final now = DateTime.now();
     return [
       for (final p in enabled)
         if (onlineIds.contains(p.stationId))
+          _printer.peerBuiltIn(p)
+        // Danh sách Agent chưa về (mạng yếu / vừa mở app) mà Agent này mới thấy gần
+        // đây: giữ lại — lệnh in tự kiểm tra và báo lỗi nếu Agent thật sự tắt. Bỏ đi
+        // thì khách không chọn / in được Agent đang sống chỉ vì mạng chậm một nhịp.
+        else if (online.isEmpty &&
+            now.difference(p.lastSeenAt) < _stillThereFor)
           _printer.peerBuiltIn(p)
         else
           ?_skipped(p),
     ];
   }
+
+  /// Agent mới thấy trong chừng này thì coi như còn sống khi chưa có danh sách mới.
+  static const Duration _stillThereFor = Duration(minutes: 30);
 
   final Map<String, DateTime> _skippedAt = {};
 

@@ -29,6 +29,9 @@ class _AgentDoctorCardState extends State<AgentDoctorCard>
   /// trạm in khi tắt màn hình). Nơi khác luôn `true`.
   bool _batteryOk = true;
 
+  /// Chỉ dùng khi [PrintAgentUi.collapseHealthyDoctor]: người dùng bấm mở chi tiết.
+  bool _expanded = false;
+
   @override
   void initState() {
     super.initState();
@@ -130,7 +133,10 @@ class _AgentDoctorCardState extends State<AgentDoctorCard>
             ),
         ];
         final issues = checks.where((c) => c.state != _State.ok).length;
-        return AppColumn(
+        final collapsed =
+            PrintAgentUi.collapseHealthyDoctor && issues == 0 && !_expanded;
+        final foldable = PrintAgentUi.collapseHealthyDoctor && issues == 0;
+        final column = AppColumn(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: AppSpace.sm,
@@ -152,6 +158,13 @@ class _AgentDoctorCardState extends State<AgentDoctorCard>
                     variant: .title,
                   ),
                 ),
+                if (foldable)
+                  Icon(
+                    _expanded
+                        ? Icons.expand_less_rounded
+                        : Icons.expand_more_rounded,
+                    color: AppColors.dsGray5,
+                  ),
               ],
             ),
             AppText.raw(
@@ -163,8 +176,14 @@ class _AgentDoctorCardState extends State<AgentDoctorCard>
               variant: .caption,
               tone: .secondary,
             ),
-            for (final c in checks) _CheckRow(check: c),
+            if (!collapsed)
+              for (final c in checks) _CheckRow(check: c),
           ],
+        );
+        if (!foldable) return column;
+        return InkWell(
+          onTap: () => setState(() => _expanded = !_expanded),
+          child: column,
         );
       }),
     );

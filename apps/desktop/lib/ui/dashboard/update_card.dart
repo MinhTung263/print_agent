@@ -4,7 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:print_agent/print_agent.dart' show AgentSwitch;
 
 import '../../update/agent_updater.dart';
-import '../ds/ds.dart';
+import '../agent_theme.dart';
+import '../glass/glass_list.dart';
 
 /// Phiên bản Agent + tự cập nhật: tải bản mới ngầm, cài khi máy rảnh; khách có thể bấm "Cập nhật ngay".
 /// Bản chạy từ mã nguồn (không có phiên bản) không hiện gì.
@@ -48,61 +49,79 @@ class UpdateCard extends StatelessWidget {
             u.upToDate ? 'Đã là bản mới nhất.' : '',
           ),
         };
-        return BaseCard.section(
-          child: AppColumn(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            spacing: AppSpace.sm,
-            children: [
-              AppText(title, variant: .title),
-              if (caption.isNotEmpty)
-                AppText(
-                  caption,
-                  variant: .caption,
-                  tone: .secondary,
-                  maxLines: 4,
-                ),
-              if (stage == UpdateStage.downloading)
-                LinearProgressIndicator(
+        final busy =
+            stage == UpdateStage.downloading ||
+            stage == UpdateStage.installing ||
+            stage == UpdateStage.checking;
+        final Widget? action = switch (stage) {
+          UpdateStage.manual => _pill(
+            'Tải về',
+            () => unawaited(u.openDownload()),
+          ),
+          UpdateStage.ready => _pill(
+            'Cập nhật ngay',
+            () => unawaited(u.install()),
+          ),
+          UpdateStage.error => _pill(
+            'Thử lại',
+            () => unawaited(u.check(manual: true)),
+          ),
+          UpdateStage.idle => _pill(
+            'Kiểm tra',
+            () => unawaited(u.check(manual: true)),
+          ),
+          _ =>
+            busy
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : null,
+        };
+        final hasNew =
+            stage == UpdateStage.ready || stage == UpdateStage.manual;
+        return GlassGroup(
+          title: 'PHIÊN BẢN',
+          children: [
+            GlassRow(
+              icon: hasNew
+                  ? Icons.arrow_circle_down_rounded
+                  : Icons.check_circle_rounded,
+              iconColor: hasNew ? AgentColors.primary : const Color(0xFF34C759),
+              title: title,
+              subtitle: caption.isEmpty ? null : caption,
+              trailing: action,
+            ),
+            if (stage == UpdateStage.downloading)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                child: LinearProgressIndicator(
                   value: u.progress == 0 ? null : u.progress,
                 ),
-              if (stage == UpdateStage.manual)
-                FilledButton(
-                  onPressed: () => unawaited(u.openDownload()),
-                  child: const Text('Tải về'),
+              ),
+            if (!u.manualOnly)
+              GlassRow(
+                icon: Icons.sync_rounded,
+                iconColor: const Color(0xFF8E8E93),
+                title: 'Tự cập nhật khi máy rảnh',
+                trailing: AgentSwitch(
+                  value: u.autoInstall,
+                  onChanged: u.setAutoInstall,
                 ),
-              if (stage == UpdateStage.ready)
-                FilledButton(
-                  onPressed: () => unawaited(u.install()),
-                  child: const Text('Cập nhật ngay'),
-                ),
-              if (stage == UpdateStage.error || stage == UpdateStage.idle)
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    onPressed: () => unawaited(u.check(manual: true)),
-                    child: Text(
-                      stage == UpdateStage.error
-                          ? 'Thử lại'
-                          : 'Kiểm tra cập nhật',
-                    ),
-                  ),
-                ),
-              if (!u.manualOnly)
-                AppRow(
-                  spacing: AppSpace.sm,
-                  children: [
-                    const Expanded(child: AppText('Tự cập nhật khi máy rảnh')),
-                    AgentSwitch(
-                      value: u.autoInstall,
-                      onChanged: u.setAutoInstall,
-                    ),
-                  ],
-                ),
-            ],
-          ),
+              ),
+          ],
         );
       },
     );
   }
+
+  static Widget _pill(String label, VoidCallback onTap) => FilledButton(
+    onPressed: onTap,
+    style: FilledButton.styleFrom(
+      minimumSize: const Size(0, 36),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+    ),
+    child: Text(label),
+  );
 }

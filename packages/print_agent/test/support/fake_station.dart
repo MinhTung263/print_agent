@@ -51,6 +51,14 @@ class FakeStation implements AgentStation {
   String get displayName => name.value.isEmpty ? 'Máy test' : name.value;
   @override
   Future<void> setName(String value) async => name.value = value;
+
+  final zoneRx = ''.obs;
+
+  @override
+  String get zone => zoneRx.value;
+
+  @override
+  Future<void> setZone(String value) async => zoneRx.value = value;
   @override
   bool boundElsewhere = false;
   @override

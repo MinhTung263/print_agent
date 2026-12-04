@@ -5,6 +5,8 @@ import 'package:print_agent/src/domain/entities/agent_test_print_result.dart';
 import 'package:print_agent/src/presentation/kit/kit.dart';
 import 'package:print_agent/src/presentation/widgets/routing/agent_printer_functions.dart';
 
+import '../../kit/agent_switch.dart';
+import 'agent_grouped.dart';
 import 'agent_printer_remove_button.dart';
 import 'agent_test_print_button.dart';
 
@@ -108,6 +110,13 @@ class AgentPrinterDetailSheet extends StatelessWidget {
   final bool footerInline;
 
   static Future<void> show(AgentPrinterDetail detail) async {
+    if (PrintAgentUi.groupedDetail) {
+      await PrintAgentUi.kit.showSheet<void>(
+        headerTitle: LocaleKeys.printerSetting_agentPrinterDetailTitle,
+        body: AgentPrinterDetailSheet(detail: detail),
+      );
+      return;
+    }
     if (PrintAgentUi.kit.isTablet) {
       await Get.dialog<void>(_Popup(detail: detail));
       return;
@@ -124,6 +133,206 @@ class AgentPrinterDetailSheet extends StatelessWidget {
     'size80' => '80mm',
     _ => p,
   };
+
+  /// Dạng nhóm hàng kiểu macOS: đầu trang, thông tin, chức năng in (công tắc từng chức
+  /// năng), nhận lệnh in, hành động (In thử / Xoá).
+  Widget _grouped(
+    List<(String, String)> rows,
+    String stateText,
+    Color stateColor,
+  ) {
+    final d = detail;
+    final showFunctions =
+        d.functionsEditable &&
+        PrintAgentUi.printRouting != null &&
+        d.routingName != null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  color: stateColor.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(
+                  switch (d.kind) {
+                    'usb' => Icons.usb_rounded,
+                    'builtin' => Icons.point_of_sale_rounded,
+                    _ => Icons.print_rounded,
+                  },
+                  color: stateColor,
+                  size: 26,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppText.raw(d.name, variant: .titleMedium, maxLines: 2),
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Icon(Icons.circle, size: 8, color: stateColor),
+                        const SizedBox(width: 6),
+                        AppText.raw(
+                          stateText,
+                          variant: .captionStrong,
+                          textColor: stateColor,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (d.state == AgentPrinterDetailState.notReady &&
+              (d.onReconnect != null || d.onSwitchNetwork != null)) ...[
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                if (d.onReconnect != null)
+                  Expanded(
+                    child: PrintAgentUi.kit.button(
+                      title: LocaleKeys.printerSetting_agentReconnect,
+                      onPressed: () {
+                        Get.back<void>();
+                        unawaited(d.onReconnect!());
+                      },
+                      backgroundColor: AppColors.primaryBlueBase,
+                    ),
+                  ),
+                if (d.onReconnect != null && d.onSwitchNetwork != null)
+                  const SizedBox(width: 10),
+                if (d.onSwitchNetwork != null)
+                  Expanded(
+                    child: PrintAgentUi.kit.button(
+                      title: LocaleKeys.printerSetting_agentSwitchNetwork,
+                      onPressed: () {
+                        Get.back<void>();
+                        unawaited(d.onSwitchNetwork!());
+                      },
+                      backgroundColor: AppColors.primaryBlueBase,
+                    ),
+                  ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 20),
+          AgentGroup(
+            children: [
+              for (final r in rows)
+                AgentGroupRow(
+                  title: r.$1,
+                  trailing: SelectableText(
+                    r.$2,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          if (d.usbUnsupported) ...[
+            const SizedBox(height: 16),
+            const AgentGroup(
+              children: [
+                Padding(
+                  padding: EdgeInsets.all(16),
+                  child: AppText(
+                    LocaleKeys.printerSetting_printerUsbUnsupported,
+                    variant: .body,
+                    tone: .secondary,
+                    maxLines: 5,
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (d.functionsEditable &&
+              PrintAgentUi.printRouting != null &&
+              d.routingName == null) ...[
+            const SizedBox(height: 16),
+            const AgentGroup(
+              children: [
+                Padding(
+                  padding: EdgeInsets.all(16),
+                  child: AppText(
+                    LocaleKeys.printerSetting_printerFunctionsNotInStore,
+                    variant: .caption,
+                    tone: .secondary,
+                    maxLines: 4,
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (showFunctions) ...[
+            const SizedBox(height: 20),
+            AgentPrinterFunctions(
+              store: PrintAgentUi.printRouting!,
+              printerName: d.routingName!,
+              isLabelPrinter: d.isLabelPrinter == true,
+            ),
+          ],
+          if (d.settings != null) ...[
+            const SizedBox(height: 20),
+            AgentGroup(
+              children: [
+                Padding(padding: const EdgeInsets.all(16), child: d.settings!),
+              ],
+            ),
+          ],
+          if (d.onToggle != null) ...[
+            const SizedBox(height: 20),
+            AgentGroup(
+              footer: LocaleKeys.printerSetting_agentPrinterDetailReceiveHint,
+              children: [
+                AgentGroupRow(
+                  title: LocaleKeys.printerSetting_agentPrinterDetailReceive.tr,
+                  trailing: AgentSwitch(
+                    value: d.on,
+                    onChanged: (_) {
+                      Get.back<void>();
+                      d.onToggle!();
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ],
+          if (d.footerAction != null) ...[
+            const SizedBox(height: 20),
+            d.footerAction!,
+          ],
+          if (d.onTestPrint != null || d.onRemove != null) ...[
+            const SizedBox(height: 20),
+            AgentGroup(
+              children: [
+                if (d.onTestPrint != null)
+                  AgentTestPrintButton(
+                    name: d.name,
+                    onTestPrint: d.onTestPrint!,
+                    grouped: true,
+                  ),
+                if (d.onRemove != null)
+                  AgentPrinterRemoveButton(detail: d, grouped: true),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -166,6 +375,9 @@ class AgentPrinterDetailSheet extends StatelessWidget {
       if ((d.station ?? '').isNotEmpty)
         (LocaleKeys.printerSetting_agentPrinterDetailStation.tr, d.station!),
     ];
+    if (PrintAgentUi.groupedDetail) {
+      return _grouped(rows, stateText, stateColor);
+    }
     return AppPadding.all(
       AppSpace.lg,
       child: AppColumn(

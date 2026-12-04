@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:printer_label/desktop.dart' show TcpPrinterPort;
 import 'package:print_agent/print_agent.dart';
 import 'package:print_agent_desktop/agent/agent_config.dart';
 import 'package:print_agent_desktop/agent/agent_store.dart';
@@ -15,6 +16,7 @@ import 'package:print_agent_desktop/agent/desktop_printer_gateway.dart';
 import 'support/fake_printer_process.dart';
 
 void main() {
+  TcpPrinterPort.useFlagGate = false;
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory dir;
   late AgentConfig config;

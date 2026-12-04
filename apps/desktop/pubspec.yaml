@@ -24,7 +24,12 @@ dependencies:
     path: ../../packages/print_agent
   print_agent_core:
     path: ../../packages/print_agent_core
-  printer_label: ^2.5.1
+  # Tạm thời lấy từ git (nhánh master) vì printer_label còn đang cập nhật nhiều (cờ UDP, hạn chờ
+  # gửi...); khi ổn định đổi lại bản trên pub.dev.
+  printer_label:
+    git:
+      url: https://github.com/MinhTung263/printer_label.git
+      ref: master
   tray_manager: ^0.5.3
   window_manager: ^0.5.2
 

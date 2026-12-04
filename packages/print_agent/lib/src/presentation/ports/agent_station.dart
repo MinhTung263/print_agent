@@ -50,6 +50,11 @@ abstract interface class AgentStation {
 
   Future<void> setName(String name);
 
+  /// Khu vực của trạm này (trống = chưa phân khu vực).
+  String get zone;
+
+  Future<void> setZone(String zone);
+
   /// Máy này đang là Agent của công ty KHÁC công ty đang đăng nhập.
   bool get boundElsewhere;
 

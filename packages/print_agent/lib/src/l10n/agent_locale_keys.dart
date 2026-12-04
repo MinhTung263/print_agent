@@ -498,6 +498,28 @@ abstract final class LocaleKeys {
 
   /// "Tên trạm in"
   static const printerSetting_agentNameTitle = 'printerSetting_agentNameTitle';
+  static const printerSetting_agentZoneTitle = 'printerSetting_agentZoneTitle';
+  static const printerSetting_agentZoneHint = 'printerSetting_agentZoneHint';
+  static const printerSetting_agentZoneNone = 'printerSetting_agentZoneNone';
+  static const printerSetting_zoneRoutesTitle =
+      'printerSetting_zoneRoutesTitle';
+  static const printerSetting_zoneRoutesHint = 'printerSetting_zoneRoutesHint';
+  static const printerSetting_zoneRoutesNoZone =
+      'printerSetting_zoneRoutesNoZone';
+  static const printerSetting_zoneRoutesAny = 'printerSetting_zoneRoutesAny';
+  static const printerSetting_tabPrinters = 'printerSetting_tabPrinters';
+  static const printerSetting_tabJobs = 'printerSetting_tabJobs';
+  static const printerSetting_tabSettings = 'printerSetting_tabSettings';
+  static const printerSetting_zoneBackupUsed = 'printerSetting_zoneBackupUsed';
+  static String printerSetting_zoneBackupUsedTr({
+    required Object from,
+    required Object to,
+    required Object zone,
+  }) => printerSetting_zoneBackupUsed.trParams({
+    'from': '$from',
+    'to': '$to',
+    'zone': '$zone',
+  });
 
   /// "Chưa có trạm in nào đang bật. Khi máy in không in được, app sẽ tự in qua trạm in nếu cửa hàng có"
   static const printerSetting_agentNoAgentHint =

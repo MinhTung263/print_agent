@@ -7,7 +7,14 @@ import 'support/fake_host.dart';
 import 'support/fake_station.dart';
 
 void main() {
+  tearDown(() {
+    PrintAgentUi.softMap = true;
+    PrintAgentUi.groupedDetail = true;
+  });
+  // Các ca này kiểm bố cục kiểu cũ (giao diện mới là mặc định).
   setUp(() {
+    PrintAgentUi.softMap = false;
+    PrintAgentUi.groupedDetail = false;
     PrintAgentModule.init(FakeHost());
     PrintAgentUi.init(const MaterialAgentUiKit(), station: FakeStation());
     Get.locale = const Locale('vi', 'VN');

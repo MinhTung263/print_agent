@@ -7,7 +7,6 @@ import 'package:print_agent/src/l10n/agent_locale_keys.dart';
 // ignore: implementation_imports
 import 'package:print_agent/src/presentation/widgets/agent_map_header.dart';
 // ignore: implementation_imports
-import 'package:print_agent/src/presentation/widgets/sheets/agent_name_sheet.dart';
 
 import 'support/fake_host.dart';
 import 'support/fake_station.dart';
@@ -57,17 +56,30 @@ void main() {
   ) async {
     await t.pumpWidget(host(const AgentNameSheet()));
     expect(saveButton(t).onPressed, isNull, reason: 'chưa đổi gì');
-    await t.enterText(find.byType(TextField), 'Bếp tầng 2');
+    await t.enterText(find.byType(TextField).first, 'Bếp tầng 2');
     await t.pump();
     expect(saveButton(t).onPressed, isNotNull);
-    await t.enterText(find.byType(TextField), '   ');
+    await t.enterText(find.byType(TextField).first, '   ');
     await t.pump();
     expect(saveButton(t).onPressed, isNull, reason: 'tên trống');
-    await t.enterText(find.byType(TextField), 'Bếp tầng 2');
+    await t.enterText(find.byType(TextField).first, 'Bếp tầng 2');
     await t.pump();
     saveButton(t).onPressed!();
     await t.pumpAndSettle();
     expect(station.displayName, 'Bếp tầng 2');
+  });
+
+  testWidgets('Đặt khu vực: Lưu bấm được và khu vực được lưu cho trạm', (
+    t,
+  ) async {
+    await t.pumpWidget(host(const AgentNameSheet()));
+    expect(saveButton(t).onPressed, isNull);
+    await t.enterText(find.byType(TextField).last, 'Bếp');
+    await t.pump();
+    expect(saveButton(t).onPressed, isNotNull);
+    saveButton(t).onPressed!();
+    await t.pumpAndSettle();
+    expect(station.zone, 'Bếp');
   });
 
   testWidgets(

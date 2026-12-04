@@ -3,6 +3,7 @@ import 'package:print_agent/src/presentation/agent_widgets.dart';
 import 'package:print_agent/src/presentation/kit/kit.dart';
 
 import 'package:print_agent/src/agent_domain.dart';
+import 'package:print_agent/src/presentation/utils/agent_peer_cluster.dart';
 import 'package:print_agent/src/presentation/widgets/sheets/agent_forget_button.dart';
 import 'package:print_agent/src/presentation/widgets/sheets/agent_remove_button.dart';
 import 'package:print_agent/src/presentation/widgets/peer_built_in/peer_built_in_printer_tile.dart';
@@ -226,6 +227,7 @@ class _Header extends StatelessWidget {
                     [
                       LocaleKeys.printerSetting_agentPeerOnline.tr,
                       ?summary,
+                      if (agentZoneOf(info).isNotEmpty) agentZoneOf(info),
                     ].join(' · '),
                 variant: .caption,
                 tone: .secondary,

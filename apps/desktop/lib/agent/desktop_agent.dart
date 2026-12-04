@@ -1,3 +1,5 @@
+import '../ui/desktop_wording.dart';
+import '../ui/glass/glass_station_hero.dart';
 import 'dart:async';
 import 'dart:io';
 
@@ -41,6 +43,7 @@ class DesktopAgent extends ChangeNotifier {
   DesktopAgent(this._config) {
     _migrate();
     PrintAgentModule.init(DesktopAgentHost(() => _config));
+    DesktopWording.apply();
     gateway = DesktopPrinterGateway(
       () => _config,
       // Máy in của Agent đổi IP (tìm lại theo MAC): lưu địa chỉ mới.
@@ -65,6 +68,12 @@ class DesktopAgent extends ChangeNotifier {
         networkChanges: gateway.networkChanges,
       ),
     );
+    PrintAgentUi.collapseHealthyDoctor = true;
+    PrintAgentUi.compactToolbar = true;
+    PrintAgentUi.groupedDetail = true;
+    PrintAgentUi.softMap = true;
+    PrintAgentUi.stationHero = ({required isOn, required onChanged, notice}) =>
+        GlassStationHero(isOn: isOn, onChanged: onChanged, notice: notice);
     service.relay.isStation.addListener(_onStationChanged);
     gateway.builtInChanges.listen((_) => notifyListeners());
     _wake = WakeDetector(_onWake)..start();

@@ -34,7 +34,8 @@ class FirebaseRelayConfig {
 /// Hàng đợi lệnh in của một quán trên Firebase Realtime Database, dưới [root]:
 /// - `stations/{id}`: trạm đang trực tuyến (tự xoá khi mất kết nối);
 /// - `jobs/{id}`: lệnh in ([PrintRelayJob.toMap]).
-class FirebasePrintRelayTransport implements PrintRelayTransport {
+class FirebasePrintRelayTransport
+    implements PrintRelayTransport, PrintRelayGoodbye {
   FirebasePrintRelayTransport(this._db, this.root);
 
   /// Mở hàng đợi ở nhánh [path]; `null` khi không mở được database.
@@ -158,6 +159,38 @@ class FirebasePrintRelayTransport implements PrintRelayTransport {
         }
       }
     } catch (_) {}
+  }
+
+  /// Tín hiệu tắt chủ động còn hiệu lực chừng này (máy khác thấy ngay hoặc không bao giờ).
+  static const Duration goodbyeFresh = Duration(minutes: 2);
+
+  @override
+  Future<void> sayGoodbye(String agentId) async {
+    try {
+      await root.child('bye/$agentId').set({'at': ServerValue.timestamp});
+    } catch (_) {}
+  }
+
+  @override
+  Stream<String> watchGoodbyes() {
+    // Phát mỗi tin MỚI một lần: nhớ mốc `at` đã phát của từng trạm.
+    final emitted = <String, int>{};
+    return root.child('bye').onValue.expand((e) {
+      final value = e.snapshot.value;
+      if (value is! Map) return const <String>[];
+      final now = DateTime.now().millisecondsSinceEpoch + _serverOffset;
+      final out = <String>[];
+      for (final entry in value.entries) {
+        final v = entry.value;
+        final at = v is Map && v['at'] is num ? (v['at'] as num).toInt() : 0;
+        final key = '${entry.key}';
+        if (now - at < goodbyeFresh.inMilliseconds && emitted[key] != at) {
+          emitted[key] = at;
+          out.add(key);
+        }
+      }
+      return out;
+    });
   }
 
   @override

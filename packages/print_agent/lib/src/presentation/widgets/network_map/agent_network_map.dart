@@ -7,7 +7,14 @@ import 'package:print_agent/src/presentation/kit/kit.dart';
 
 /// Một máy Agent trên sơ đồ + các máy in nó đang kết nối (xếp dưới nó).
 class AgentMapCluster {
-  const AgentMapCluster({required this.agent, this.printers = const []});
+  const AgentMapCluster({
+    required this.agent,
+    this.printers = const [],
+    this.zone = '',
+  });
+
+  /// Khu vực trạm tự khai ("Bếp"...); hiện trên chip nhãn của khung nhánh.
+  final String zone;
 
   final AgentMapNode agent;
   final List<AgentMapNode> printers;
@@ -28,6 +35,7 @@ class AgentNetworkMap extends StatefulWidget {
     this.clusters = const [],
     this.nodesLabel,
     this.clustersLabel,
+    this.zone = '',
     this.linkClusters = false,
     this.emptyText,
   });
@@ -47,6 +55,9 @@ class AgentNetworkMap extends StatefulWidget {
   /// Giữ để tương thích — nhánh đã phân vùng bằng khung màu.
   final String? nodesLabel;
   final String? clustersLabel;
+
+  /// Khu vực của máy này (ghi trên chip nhãn khung "Máy này").
+  final String zone;
   final bool linkClusters;
 
   /// Hiện trong nhánh máy này khi máy này chưa có máy in nào.
@@ -58,7 +69,9 @@ class AgentNetworkMap extends StatefulWidget {
 
 /// Một nhánh: máy (Agent / máy này) + máy in của nó.
 class _Branch {
-  const _Branch(this.node, this.printers, {required this.self});
+  const _Branch(this.node, this.printers, {required this.self, this.zone = ''});
+
+  final String zone;
 
   final AgentMapNode node;
   final List<AgentMapNode> printers;
@@ -69,7 +82,9 @@ class _AgentNetworkMapState extends State<AgentNetworkMap>
     with SingleTickerProviderStateMixin {
   late final AnimationController _flow = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 1600),
+    duration: PrintAgentUi.softMap
+        ? const Duration(milliseconds: 2200)
+        : const Duration(milliseconds: 1600),
   );
 
   AgentLinkGeometry? _geometry;
@@ -105,6 +120,9 @@ class _AgentNetworkMapState extends State<AgentNetworkMap>
   static const double _minBranchWidth = 150;
   static const double _branchGap = 10;
 
+  /// Kiểu mềm: bề ngang tối đa một khung nhánh.
+  static const double _softMaxBranch = 440;
+
   /// Vùng tên + tối đa 2 dòng phụ dưới vòng tròn.
   static const double _labelBlock = 56;
   static const double _rowGap = 136;
@@ -136,8 +154,9 @@ class _AgentNetworkMapState extends State<AgentNetworkMap>
     // là nhánh nối từ máy này. Không thì máy này cũng là một nhánh như Agent.
     final hub = w.linkClusters;
     final branches = [
-      if (!hub) _Branch(w.center, w.nodes, self: true),
-      for (final c in w.clusters) _Branch(c.agent, c.printers, self: false),
+      if (!hub) _Branch(w.center, w.nodes, self: true, zone: w.zone),
+      for (final c in w.clusters)
+        _Branch(c.agent, c.printers, self: false, zone: c.zone),
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -158,13 +177,22 @@ class _AgentNetworkMapState extends State<AgentNetworkMap>
             widths[i] = available - stackLeft;
           }
         } else if (natural < available) {
-          // Thừa chỗ: chia đều cho các nhánh.
+          // Thừa chỗ: chia đều cho các nhánh. Kiểu mềm (máy tính): khung không giãn quá rộng
+          // (một máy in mà khung rộng cả màn nhìn trống) — giữ vừa phải và căn giữa.
           final extra = (available - natural) / branches.length;
           for (var i = 0; i < widths.length; i++) {
-            widths[i] += extra;
+            widths[i] = PrintAgentUi.softMap
+                ? math.min(widths[i] + extra, _softMaxBranch)
+                : widths[i] + extra;
           }
         }
         final width = stacked ? available : math.max(natural, available);
+        final used =
+            widths.fold<double>(0, (a, b) => a + b) +
+            _branchGap * math.max(0, branches.length - 1);
+        final startX = !stacked && PrintAgentUi.softMap && used < available
+            ? (available - used) / 2
+            : 0.0;
 
         final cloudPos = Offset(width / 2, _cloudY);
         final cloudBottom = cloudPos.translate(0, 22 + _labelBlock);
@@ -190,7 +218,7 @@ class _AgentNetworkMapState extends State<AgentNetworkMap>
         final frames = <Widget>[];
         final views = <Widget>[];
         var bottom = 0.0;
-        var x = stacked ? stackLeft : 0.0;
+        var x = stacked ? stackLeft : startX;
         for (var b = 0; b < branches.length; b++) {
           final br = branches[b];
           final bw = widths[b];
@@ -336,6 +364,7 @@ class _AgentNetworkMapState extends State<AgentNetworkMap>
               rect: rect,
               color: br.self ? _selfColor : _agentColor,
               self: br.self,
+              zone: br.zone,
             ),
           );
           bottom = math.max(bottom, rect.bottom);
@@ -425,17 +454,82 @@ class _BranchFrame extends StatelessWidget {
     required this.rect,
     required this.color,
     required this.self,
+    this.zone = '',
   });
+
+  /// Khu vực của trạm (trống = không ghi).
+  final String zone;
 
   final Rect rect;
   final Color color;
   final bool self;
 
+  /// Khung mềm kiểu macOS: thẻ trắng bo tròn + bóng nhẹ, viền mảnh; nhãn là chip nhạt màu.
+  Widget _softFrame(String label) => Positioned.fromRect(
+    rect: rect,
+    child: IgnorePointer(
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.78),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: color.withValues(alpha: self ? 0.4 : 0.18),
+                  width: self ? 1.2 : 0.8,
+                ),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x14102A43),
+                    blurRadius: 18,
+                    offset: Offset(0, 6),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          Positioned(
+            left: 14,
+            top: -10,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+              decoration: BoxDecoration(
+                color: Color.alphaBlend(
+                  color.withValues(alpha: 0.12),
+                  Colors.white,
+                ),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  height: 1.2,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final label = self
-        ? LocaleKeys.printerSetting_agentThisDevice.tr
-        : LocaleKeys.printerSetting_agentOtherStation.tr;
+        ? [
+            LocaleKeys.printerSetting_agentThisDevice.tr,
+            if (zone.isNotEmpty) zone,
+          ].join(' · ')
+        : [
+            LocaleKeys.printerSetting_agentOtherStation.tr,
+            if (zone.isNotEmpty) zone,
+          ].join(' · ');
+    if (PrintAgentUi.softMap) return _softFrame(label);
     return Positioned.fromRect(
       rect: rect,
       child: IgnorePointer(

@@ -12,6 +12,13 @@ import 'print_relay_job.dart';
 import 'print_relay_transport.dart';
 
 /// Cấu hình broker MQTT cho [MqttPrintRelayTransport].
+///
+/// Muốn dùng broker riêng ở gần (VD Singapore) mà không sửa mã: build / chạy với
+/// `--dart-define=PRINT_BROKER_WSS=wss://mqtt.example.com/mqtt`
+/// `--dart-define=PRINT_BROKER_WSS_PORT=443` (cổng wss) và, nếu broker có mật khẩu,
+/// `--dart-define=PRINT_BROKER_USER=...` `--dart-define=PRINT_BROKER_PASSWORD=...`.
+/// Mọi máy gửi và Agent trong cùng công ty phải dùng CÙNG broker. Dựng broker:
+/// xem `tool/broker/README.md`.
 class MqttRelayConfig {
   const MqttRelayConfig({
     this.host = 'broker.emqx.io',
@@ -26,13 +33,29 @@ class MqttRelayConfig {
   /// Broker công khai qua WebSocket bảo mật (cổng 8084) — đi qua được tường lửa
   /// chỉ mở cổng web (máy tính ở cửa hàng / văn phòng).
   const MqttRelayConfig.secureWebSocket({
-    this.host = 'wss://broker.emqx.io/mqtt',
-    this.port = 8084,
-    this.username,
-    this.password,
+    this.host = _wssUrl,
+    this.port = _wssPort,
+    this.username = _envUser,
+    this.password = _envPassword,
     this.topicPrefix = 'easypos/print_relay',
   }) : useWebSocket = true,
        secure = false;
+
+  static const String _wssUrl = String.fromEnvironment(
+    'PRINT_BROKER_WSS',
+    defaultValue: 'wss://broker.emqx.io/mqtt',
+  );
+  static const int _wssPort = int.fromEnvironment(
+    'PRINT_BROKER_WSS_PORT',
+    defaultValue: 8084,
+  );
+  static const String? _envUser = bool.hasEnvironment('PRINT_BROKER_USER')
+      ? String.fromEnvironment('PRINT_BROKER_USER')
+      : null;
+  static const String? _envPassword =
+      bool.hasEnvironment('PRINT_BROKER_PASSWORD')
+      ? String.fromEnvironment('PRINT_BROKER_PASSWORD')
+      : null;
 
   /// Tên máy chủ; với WebSocket có thể kèm scheme (`wss://...`).
   final String host;
@@ -61,9 +84,11 @@ class MqttRelayConfig {
 /// - `jobs/{id}`: lệnh in.
 /// - `claims/{id}`: trạm giành lệnh — trạm có gói giành tới broker trước thắng.
 /// - `status/{id}`: printing / done / failed.
+/// - `bye/{id}` (không retained): trạm tắt CHỦ ĐỘNG ([sayGoodbye]).
 /// - `control/{mã Agent}`: lệnh điều khiển một Agent (VD tắt Agent không có máy
 ///   in) — [sendControl] / [watchControl].
-class MqttPrintRelayTransport implements PrintRelayTransport {
+class MqttPrintRelayTransport
+    implements PrintRelayTransport, PrintRelayGoodbye {
   MqttPrintRelayTransport({
     required String secret,
     this.config = const MqttRelayConfig(),
@@ -322,6 +347,8 @@ class MqttPrintRelayTransport implements PrintRelayTransport {
   @override
   Future<void> goOnline(Map<String, Object?> info) async {
     _onlineInfo = info;
+    final rank = info['rank'];
+    _rank = rank is int ? rank : null;
     await _publish('$_topic/stations/$_stationId', {
       ...info,
       'at': DateTime.now().millisecondsSinceEpoch,
@@ -336,6 +363,18 @@ class MqttPrintRelayTransport implements PrintRelayTransport {
     // Chờ broker xác nhận đăng ký trước khi nhận lệnh.
     await Future<void>.delayed(const Duration(milliseconds: 300));
   }
+
+  @override
+  Future<void> sayGoodbye(String agentId) async {
+    // Không retained: chỉ máy đang trực tuyến lúc này cần biết.
+    await _publish('$_topic/bye/$_stationId', {'id': agentId});
+  }
+
+  @override
+  Stream<String> watchGoodbyes() => _watch('$_topic/bye/+')
+      .map((e) => e.$2 is Map ? (e.$2 as Map)['id'] : null)
+      .where((id) => id is String && id.isNotEmpty)
+      .cast<String>();
 
   @override
   Future<void> goOffline() async {
@@ -364,7 +403,26 @@ class MqttPrintRelayTransport implements PrintRelayTransport {
   ).where((e) => e.$2 is Map).map((e) => PrintRelayQueuedJob(e.$1, e.$2));
 
   /// Các trạm đã giành từng lệnh (theo mọi gói `claims` nhận được).
-  final Map<String, Set<String>> _claimers = {};
+  /// Mỗi trạm kèm hạng ưu tiên (`null` = trạm bản cũ không báo hạng).
+  final Map<String, Map<String, int?>> _claimers = {};
+
+  /// Hạng ưu tiên của trạm này (từ thông tin trạm báo lúc [goOnline]).
+  int? _rank;
+
+  /// Trạm thắng lệnh trong [claimers]: mọi trạm đều báo hạng thì hạng CAO nhất thắng
+  /// (trạm chính trước trạm dự phòng), bằng nhau thì mã nhỏ hơn; có trạm bản cũ
+  /// (không báo hạng) thì dùng luật cũ — mã nhỏ nhất — để mọi bản ra cùng kết quả.
+  static String winnerOf(Map<String, int?> claimers) {
+    final ids = claimers.keys.toList();
+    if (claimers.values.every((r) => r != null)) {
+      ids.sort((a, b) {
+        final byRank = claimers[b]!.compareTo(claimers[a]!);
+        return byRank != 0 ? byRank : a.compareTo(b);
+      });
+      return ids.first;
+    }
+    return ids.reduce((a, b) => a.compareTo(b) <= 0 ? a : b);
+  }
 
   /// Báo khi thấy gói giành lệnh của CHÍNH trạm này quay về (đã qua broker).
   final Map<String, Completer<void>> _ownClaimEcho = {};
@@ -376,7 +434,10 @@ class MqttPrintRelayTransport implements PrintRelayTransport {
     _claimSub ??= _watch('$_topic/claims/+').listen((e) {
       final by = e.$2 is Map ? (e.$2 as Map)['by'] : null;
       if (by is! String) return;
-      _claimers.putIfAbsent(e.$1, () => <String>{}).add(by);
+      final rank = (e.$2 as Map)['rank'];
+      _claimers.putIfAbsent(e.$1, () => <String, int?>{})[by] = rank is int
+          ? rank
+          : null;
       if (by == _stationId) {
         final echo = _ownClaimEcho[e.$1];
         if (echo != null && !echo.isCompleted) echo.complete();
@@ -395,7 +456,7 @@ class MqttPrintRelayTransport implements PrintRelayTransport {
   Future<bool> claimJob(String id) async {
     _listenClaims();
     final echo = _ownClaimEcho.putIfAbsent(id, Completer<void>.new);
-    await _publish('$_topic/claims/$id', {'by': _stationId});
+    await _publish('$_topic/claims/$id', {'by': _stationId, 'rank': ?_rank});
     try {
       await echo.future.timeout(const Duration(seconds: 3));
     } on TimeoutException {
@@ -410,9 +471,8 @@ class MqttPrintRelayTransport implements PrintRelayTransport {
     }
     // Chờ gói giành của các trạm khác (gửi cùng lúc) tới nơi.
     await Future<void>.delayed(const Duration(milliseconds: 500));
-    final claimers = _claimers[id] ?? {_stationId};
-    final winner = claimers.reduce((a, b) => a.compareTo(b) <= 0 ? a : b);
-    if (winner != _stationId) return false;
+    final claimers = _claimers[id] ?? {_stationId: _rank};
+    if (winnerOf(claimers) != _stationId) return false;
     await _publish('$_topic/status/$id', PrintRelayStatus.printing);
     return true;
   }

@@ -13,6 +13,7 @@ abstract final class AgentStationInfo {
 
   static Map<String, Object?> build({
     required String name,
+    String zone = '',
     required String? model,
     required AgentBuiltInSpec? builtIn,
     required bool builtInConnected,
@@ -24,6 +25,8 @@ abstract final class AgentStationInfo {
     final info = <String, Object?>{
       // Máy gửi thấy tên này trên sơ đồ ("Máy Agent" khi trống) + mã ngắn.
       'name': name,
+      // Khu vực (Bếp, Quầy bar...) — máy khác gom các trạm theo khu vực.
+      if (zone.trim().isNotEmpty) 'zone': zone.trim(),
       // Nhận ra máy: model + bản app (Dev / prod...).
       'model': ?model,
       'app': PrintAgentModule.host.appPackage,

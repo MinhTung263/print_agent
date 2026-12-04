@@ -29,13 +29,61 @@ List<AgentPeerEntry> agentPeerEntries(List<Map<Object?, Object?>> online) {
     for (final a in online)
       if (!known.any((k) => k.id == a['id'])) (info: a, offlineSince: null),
   ];
-  return AgentMapLayout.sorted(entries, order, (e) => '${e.info['id']}');
+  // Danh sách gọn để dễ chọn: Agent đang bật lên trước (mới thấy lần cuối trước hơn nữa),
+  // Agent đã tắt xuống sau, và ẩn Agent tắt quá [_hideOfflineAfter] (vẫn được nhớ tới khi quên).
+  // Thứ tự tự sắp của người dùng vẫn được tôn trọng giữa các Agent cùng nhóm.
+  final now = DateTime.now();
+  final visible = [
+    for (final e in entries)
+      if (e.offlineSince == null ||
+          now.difference(e.offlineSince!) < _hideOfflineAfter)
+        e,
+  ];
+  final sorted = AgentMapLayout.sorted(
+    visible,
+    order,
+    (e) => '${e.info['id']}',
+  );
+  final live = [
+    for (final e in sorted)
+      if (e.offlineSince == null) e,
+  ];
+  final offline = [
+    for (final e in sorted)
+      if (e.offlineSince != null) e,
+  ]..sort((a, b) => b.offlineSince!.compareTo(a.offlineSince!));
+  return [...live, ...offline];
 }
+
+/// Khu vực ("Bếp", "Quầy bar"...) trạm [info] tự khai; trống = chưa phân.
+String agentZoneOf(Map<Object?, Object?> info) =>
+    info['zone']?.toString().trim() ?? '';
+
+/// Gom các trạm CÙNG khu vực cạnh nhau: khu vực xếp theo tên, "chưa phân" ở cuối;
+/// trong mỗi khu vực giữ nguyên thứ tự cũ (bật trước, thứ tự tự sắp). Không trạm
+/// nào có khu vực thì trả nguyên danh sách.
+List<AgentPeerEntry> agentGroupByZone(List<AgentPeerEntry> entries) {
+  if (entries.every((e) => agentZoneOf(e.info).isEmpty)) return entries;
+  final zones = <String>{for (final e in entries) agentZoneOf(e.info)}.toList()
+    ..sort((a, b) {
+      if (a.isEmpty != b.isEmpty) return a.isEmpty ? 1 : -1;
+      return a.toLowerCase().compareTo(b.toLowerCase());
+    });
+  return [
+    for (final z in zones)
+      for (final e in entries)
+        if (agentZoneOf(e.info) == z) e,
+  ];
+}
+
+/// Agent đã tắt quá lâu thì thôi hiện trên sơ đồ.
+const Duration _hideOfflineAfter = Duration(days: 1);
 
 /// Agent + các máy in nó đang kết nối (vùng "Máy Agent" trên sơ đồ). [using]
 /// (máy bán hàng): máy in tích hợp của Agent đang dùng trên máy này không.
 AgentMapCluster agentPeerCluster(AgentPeerEntry e, {bool? using}) =>
     AgentMapCluster(
+      zone: agentZoneOf(e.info),
       agent: agentPeerNode(e.info, offlineSince: e.offlineSince),
       printers: agentPeerPrinterNodes(
         e.info,

@@ -1,56 +1,36 @@
 import 'dart:async';
 
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:print_agent/print_agent.dart' show AgentSwitch;
 
 import '../../desktop/autostart.dart';
-import '../ds/ds.dart';
+import '../glass/glass_list.dart';
 
-/// Cài đặt chung của trạm in: tự chạy (cửa hàng + đăng xuất ở đầu
-/// trang). Cài đặt từng máy in (loại, khổ giấy, căn chỉnh tem) nằm trong chi tiết máy
-/// in trên sơ đồ ([PrinterSettingsPanel]).
+/// Cài đặt chung của trạm in: tự chạy khi bật máy. Cài đặt từng máy in nằm trong
+/// chi tiết máy in trên sơ đồ.
 class AgentSettingsCard extends StatelessWidget {
   const AgentSettingsCard({super.key});
 
   @override
   Widget build(BuildContext context) {
-    // Máy không hỗ trợ tự chạy khi bật máy: không còn cài đặt chung nào để hiện.
     if (!Autostart.supported) return const SizedBox.shrink();
-    return BaseCard.section(
-      child: AppColumn(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        spacing: AppSpace.sm,
-        children: [
-          const AppText('Cài đặt trạm in', variant: .title),
-          ValueListenableBuilder<bool>(
-            valueListenable: Autostart.instance.enabled,
-            builder: (_, on, _) => AppRow(
-              children: [
-                const Expanded(
-                  child: AppColumn(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AppText('Tự chạy khi bật máy'),
-                      AppText(
-                        'Chạy ẩn dưới khay hệ thống để luôn nhận lệnh in',
-                        variant: .caption,
-                        tone: .secondary,
-                        maxLines: 2,
-                      ),
-                    ],
-                  ),
-                ),
-                AgentSwitch(
-                  value: on,
-                  onChanged: (v) => unawaited(Autostart.instance.set(v)),
-                ),
-              ],
+    return GlassGroup(
+      title: 'CHUNG',
+      children: [
+        ValueListenableBuilder<bool>(
+          valueListenable: Autostart.instance.enabled,
+          builder: (_, on, _) => GlassRow(
+            icon: Icons.power_settings_new_rounded,
+            iconColor: const Color(0xFF34C759),
+            title: 'Tự chạy khi bật máy',
+            subtitle: 'Chạy ẩn dưới khay hệ thống để luôn nhận lệnh in',
+            trailing: AgentSwitch(
+              value: on,
+              onChanged: (v) => unawaited(Autostart.instance.set(v)),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

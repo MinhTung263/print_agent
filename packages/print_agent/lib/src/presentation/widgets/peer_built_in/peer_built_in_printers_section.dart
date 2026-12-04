@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:print_agent/src/agent_domain.dart';
+import 'package:print_agent/src/domain/agent_zone.dart';
 import 'package:print_agent/src/presentation/kit/kit.dart';
 import 'peer_built_in_printer_tile.dart';
 
@@ -40,6 +41,7 @@ class _PeerBuiltInPrintersSectionState
       valueListenable: PrintAgentUi.station.relay.stations,
       builder: (_, _, _) => Obx(() {
         final printers = PeerBuiltInPrinters.items.toList();
+        KnownAgents.items.length; // đọc Rx: khu vực đổi thì dựng lại
         if (printers.isEmpty) return const SizedBox.shrink();
         return AppColumn(
           mainAxisSize: MainAxisSize.min,
@@ -51,10 +53,43 @@ class _PeerBuiltInPrintersSectionState
                   LocaleKeys.printerSetting_stationBuiltInSection,
                   variant: .title,
                 ),
-            for (final p in printers) PeerBuiltInPrinterTile(printer: p),
+            ..._byZone(printers),
           ],
         );
       }),
     );
+  }
+
+  /// Máy in tích hợp gom theo khu vực của trạm (Bếp, Quầy bar...); không trạm nào
+  /// có khu vực thì giữ danh sách phẳng. "Chưa phân khu vực" ở cuối.
+  List<Widget> _byZone(List<PeerBuiltInPrinter> printers) {
+    String zoneOf(PeerBuiltInPrinter p) {
+      final info = KnownAgents.items
+          .where((k) => k.id == p.stationId)
+          .firstOrNull
+          ?.info;
+      return info == null ? '' : AgentZone.of(info);
+    }
+
+    final zones = {for (final p in printers) p: zoneOf(p)};
+    if (zones.values.every((z) => z.isEmpty)) {
+      return [for (final p in printers) PeerBuiltInPrinterTile(printer: p)];
+    }
+    final names = zones.values.toSet().toList()
+      ..sort((a, b) {
+        if (a.isEmpty != b.isEmpty) return a.isEmpty ? 1 : -1;
+        return a.toLowerCase().compareTo(b.toLowerCase());
+      });
+    return [
+      for (final z in names) ...[
+        AppText.raw(
+          z.isEmpty ? LocaleKeys.printerSetting_agentZoneNone.tr : z,
+          variant: .caption,
+          tone: .secondary,
+        ),
+        for (final p in printers)
+          if (zones[p] == z) PeerBuiltInPrinterTile(printer: p),
+      ],
+    ];
   }
 }

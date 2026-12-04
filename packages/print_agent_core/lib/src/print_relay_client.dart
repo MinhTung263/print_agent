@@ -11,7 +11,8 @@ import 'print_relay_transport.dart';
 class PrintRelayClient {
   PrintRelayClient({
     this.resultTimeout = const Duration(seconds: 20),
-    this.ackTimeout = const Duration(seconds: 6),
+    this.ackTimeout = const Duration(seconds: 10),
+    this.targetWait = const Duration(seconds: 3),
     this.onStationsChanged,
     void Function(String message)? log,
   }) : _log = log ?? debugPrint;
@@ -19,6 +20,10 @@ class PrintRelayClient {
   /// Gọi mỗi khi danh sách trạm của kênh thay đổi (trạm bật / tắt / đổi thông
   /// tin) — để giao diện cập nhật ngay, không chờ hỏi lại.
   final VoidCallback? onStationsChanged;
+
+  /// Lệnh nhắm một Agent chưa thấy trong danh sách: chờ tối đa chừng này cho danh sách cập
+  /// nhật trước khi báo Agent không trực tuyến.
+  final Duration targetWait;
 
   /// Thời gian chờ trạm báo kết quả.
   final Duration resultTimeout;
@@ -48,10 +53,21 @@ class PrintRelayClient {
     return true;
   }
 
+  /// Số lần liên tiếp trạm không phản hồi. Mạng yếu hay làm MỘT lệnh chậm "không
+  /// phản hồi" dù trạm vẫn sống — chỉ ẩn trạm khi lỗi liên tiếp [_silentAfter] lần,
+  /// và chỉ ẩn ngắn: ẩn oan làm khách không chọn / in được Agent đang sống.
+  final Map<Object?, int> _strikes = {};
+  static const int _silentAfter = 2;
+  static const Duration _silentFor = Duration(seconds: 30);
+
   void _markSilent(Iterable<Map<Object?, Object?>> stations) {
     for (final station in stations) {
-      _silent[station['id']] = (
-        until: DateTime.now().add(const Duration(seconds: 60)),
+      final id = station['id'];
+      final strikes = (_strikes[id] ?? 0) + 1;
+      _strikes[id] = strikes;
+      if (strikes < _silentAfter) continue;
+      _silent[id] = (
+        until: DateTime.now().add(_silentFor),
         signature: _signature(station),
       );
     }
@@ -89,8 +105,16 @@ class PrintRelayClient {
   // phiên) để mỗi lệnh in biết ngay có trạm hay không, không phải hỏi lại qua
   // mạng (~270ms qua 4G mỗi lần).
   PrintRelayTransport? _watched;
+
+  /// Kênh mà [_stations] thuộc về — nối lại cùng kênh sau lỗi thì giữ danh sách trạm
+  /// đã biết (cũ còn hơn không: mạng yếu rớt kết nối không làm "mất" hết Agent).
+  PrintRelayTransport? _stationsOwner;
   StreamSubscription<List<Map<Object?, Object?>>>? _stationsSub;
   List<Map<Object?, Object?>>? _stations;
+
+  /// Trạm vừa báo tắt CHỦ ĐỘNG (mã Agent → lúc nhận tin).
+  final Map<String, DateTime> goodbyes = {};
+  StreamSubscription<String>? _goodbyeSub;
 
   /// Các trạm còn dùng được (bỏ trạm vừa không phản hồi); `null` khi chưa biết.
   List<Map<Object?, Object?>>? get _alive =>
@@ -112,7 +136,15 @@ class PrintRelayClient {
     if (!identical(_watched, transport)) {
       await _stationsSub?.cancel();
       _watched = transport;
-      _stations = null;
+      if (!identical(_stationsOwner, transport)) _stations = null;
+      _stationsOwner = transport;
+      unawaited(_goodbyeSub?.cancel());
+      _goodbyeSub = transport is PrintRelayGoodbye
+          ? (transport as PrintRelayGoodbye).watchGoodbyes().listen((id) {
+              goodbyes[id] = DateTime.now();
+              onStationsChanged?.call();
+            }, onError: (Object _) {})
+          : null;
       _stationsSub = transport.watchStations().listen(
         (stations) {
           _stations = stations;
@@ -120,8 +152,8 @@ class PrintRelayClient {
         },
         onError: (Object e) {
           _log('[PRINT-RELAY] Theo dõi trạm in lỗi: $e');
+          // Giữ danh sách đã biết; lần hỏi sau tự đăng ký theo dõi lại.
           _watched = null;
-          _stations = null;
           onStationsChanged?.call();
         },
       );
@@ -138,7 +170,9 @@ class PrintRelayClient {
   /// Ngừng theo dõi trạm (VD khi đăng xuất).
   Future<void> dispose() async {
     await _stationsSub?.cancel();
+    await _goodbyeSub?.cancel();
     _stationsSub = null;
+    _goodbyeSub = null;
     _watched = null;
     _stations = null;
   }
@@ -153,7 +187,18 @@ class PrintRelayClient {
     // Chỉ một Agent trực tuyến: nhắm thẳng Agent đó — Agent in luôn, bỏ bước
     // giành lệnh (Firebase: 1 vòng giao dịch; MQTT: ~0,5s gom gói giành). Nhiều
     // Agent thì để các Agent giành lệnh như cũ (tránh in trùng).
-    final online = _alive ?? const <Map<Object?, Object?>>[];
+    var online = _alive ?? const <Map<Object?, Object?>>[];
+    final wanted = job.printer.stationId;
+    if (wanted != null && !online.any((s) => s['id'] == wanted)) {
+      // Mạng yếu: danh sách trạm có thể chưa kịp về / vừa rớt — chờ chút rồi mới kết luận
+      // Agent tắt (khỏi báo oan "không phản hồi" khi Agent vẫn sống).
+      final deadline = DateTime.now().add(targetWait);
+      while (DateTime.now().isBefore(deadline) &&
+          !(_alive ?? const []).any((s) => s['id'] == wanted)) {
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+      online = _alive ?? const <Map<Object?, Object?>>[];
+    }
     if (job.printer.stationId == null && online.length == 1) {
       final only = online.first['id'];
       if (only is String && only.isNotEmpty) {
@@ -186,6 +231,10 @@ class PrintRelayClient {
       return result;
     }
     final result = await _sendViaQueue(transport, job);
+    if (result != PrintRelayResult.noResponse &&
+        result != PrintRelayResult.notDelivered) {
+      _strikes.clear();
+    }
     if (result == PrintRelayResult.noResponse) {
       _markSilent(online.where((s) => target == null || s['id'] == target));
     }

@@ -65,6 +65,19 @@ class PrintStationToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hero = PrintAgentUi.stationHero;
+    if (hero != null) {
+      return ValueListenableBuilder<bool>(
+        valueListenable: PrintAgentUi.station.relay.isStation,
+        builder: (_, isStation, _) => hero(
+          isOn: isStation,
+          onChanged: _onChanged,
+          notice: !isStation && PrintAgentUi.station.boundElsewhere
+              ? LocaleKeys.printerSetting_agentBoundElsewhere.tr
+              : null,
+        ),
+      );
+    }
     return BaseCard.section(
       child: AppColumn(
         crossAxisAlignment: CrossAxisAlignment.start,

@@ -16,10 +16,11 @@ import 'package:print_agent_desktop/agent/printer_settings.dart';
 import 'package:print_agent_desktop/ui/dashboard/offset_preview_pad.dart';
 import 'package:print_agent_desktop/ui/dashboard/label_offset_text.dart';
 import 'package:print_agent_desktop/ui/dashboard/printer_settings_panel.dart';
-import 'package:printer_label/desktop.dart' show TsplLabelSpec;
+import 'package:printer_label/desktop.dart' show TcpPrinterPort, TsplLabelSpec;
 import 'package:printer_label/printer_label.dart' show LabelCalibration;
 
 void main() {
+  TcpPrinterPort.useFlagGate = false;
   late Directory dir;
   setUp(() {
     dir = Directory.systemTemp.createTempSync('printer_settings_');

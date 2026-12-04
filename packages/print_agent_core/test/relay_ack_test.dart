@@ -99,10 +99,38 @@ void main() {
       final sw = Stopwatch()..start();
       expect(await client.send(t, _job()), PrintRelayResult.noResponse);
       expect(sw.elapsedMilliseconds, lessThan(2000));
-      // Lệnh đã gỡ khỏi hàng đợi; Agent tạm bị bỏ qua.
+      // Lệnh đã gỡ khỏi hàng đợi. Một lần chậm chưa đủ để ẩn Agent (mạng yếu):
+      // lỗi liên tiếp lần hai mới tạm bỏ qua.
       await Future<void>.delayed(Duration.zero);
       expect(t.deleted, hasLength(1));
+      expect(await client.hasOnlineStation(t), isTrue);
+      expect(await client.send(t, _job()), PrintRelayResult.noResponse);
       expect(await client.hasOnlineStation(t), isFalse);
+    },
+  );
+
+  test(
+    'Hai lệnh tới hai máy in cùng lúc: gửi song song, không chờ nhau',
+    () async {
+      final t = _FakeTransport(alive: true);
+      final client = PrintRelayClient(
+        ackTimeout: const Duration(milliseconds: 300),
+      );
+      expect(await client.hasOnlineStation(t), isTrue);
+      PrintRelayJob to(String ip) => PrintRelayJob.receipt(
+        printer: PrintRelayPrinter(address: ip),
+        image: Uint8List.fromList([1, 2, 3]),
+        paperSize: 'size80',
+        sender: 'Web',
+      );
+      final a = client.send(t, to('192.168.1.100'));
+      final b = client.send(t, to('192.168.1.101'));
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      expect(t.submitted, hasLength(2), reason: 'cả hai lên hàng đợi ngay');
+      expect(await Future.wait([a, b]), [
+        PrintRelayResult.done,
+        PrintRelayResult.done,
+      ]);
     },
   );
 
@@ -171,10 +199,12 @@ void main() {
   );
 
   test(
-    'Lệnh nhắm Agent đã tắt (còn Agent khác): báo ngay, không gửi lên hàng đợi',
+    'Lệnh nhắm Agent đã tắt (còn Agent khác): chờ ngắn rồi báo, không gửi lên hàng đợi',
     () async {
       final t = _FakeTransport(alive: true); // chỉ có agent-1 trực tuyến
-      final client = PrintRelayClient();
+      final client = PrintRelayClient(
+        targetWait: const Duration(milliseconds: 150),
+      );
       expect(await client.hasOnlineStation(t), isTrue);
       final job = PrintRelayJob.receipt(
         printer: const PrintRelayPrinter.stationBuiltIn(stationId: 'agent-2'),
@@ -182,7 +212,7 @@ void main() {
       );
       final sw = Stopwatch()..start();
       expect(await client.send(t, job), PrintRelayResult.noResponse);
-      expect(sw.elapsedMilliseconds, lessThan(200));
+      expect(sw.elapsedMilliseconds, lessThan(1000));
       expect(t.submitted, isEmpty);
     },
   );

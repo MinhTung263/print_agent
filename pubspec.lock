@@ -577,12 +577,14 @@ packages:
     source: hosted
     version: "6.5.4"
   printer_label:
-    dependency: "direct overridden"
+    dependency: transitive
     description:
-      path: "../lib/printer_label"
-      relative: true
-    source: path
-    version: "2.5.1"
+      path: "."
+      ref: master
+      resolved-ref: "0e852527bd0417e9ca2c5f7936d18ec3a925d173"
+      url: "https://github.com/MinhTung263/printer_label.git"
+    source: git
+    version: "2.5.5"
   pub_semver:
     dependency: transitive
     description:

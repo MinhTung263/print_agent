@@ -23,6 +23,7 @@ PrintRelayJob job(Map<String, Object?> map) =>
     PrintRelayJob.fromMap('j1', {'printerIp': 'builtin', ...map})!;
 
 void main() {
+  TcpPrinterPort.useFlagGate = false;
   // Mọi test ghi / đọc kho cấu hình trong thư mục TẠM — không đụng cấu hình thật của Agent
   // đang chạy trên máy (máy in thêm, cài đặt từng máy...).
   late Directory storeDir;

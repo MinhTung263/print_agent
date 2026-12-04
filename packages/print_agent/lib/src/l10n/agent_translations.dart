@@ -158,6 +158,21 @@ const Map<String, Map<String, String>> agentTranslations = {
     'printerSetting_agentNameSuggestFloor2': "Tầng 2",
     'printerSetting_agentNameSuggestKitchen': "Bếp",
     'printerSetting_agentNameTitle': "Tên trạm in",
+    'printerSetting_agentZoneTitle': "Khu vực",
+    'printerSetting_agentZoneHint':
+        "Gom các trạm theo khu vực (Bếp, Quầy bar...) để dễ tìm khi cửa hàng có nhiều trạm in",
+    'printerSetting_agentZoneNone': "Chưa phân khu vực",
+    'printerSetting_tabPrinters': "Máy in",
+    'printerSetting_tabJobs': "Lệnh in",
+    'printerSetting_tabSettings': "Cài đặt",
+    'printerSetting_zoneRoutesTitle': "Khu vực nhận phiếu",
+    'printerSetting_zoneRoutesHint':
+        "Chọn khu vực cho từng chức năng: phiếu chỉ in ra MỘT trạm đang bật trong khu vực đó, trạm tắt thì tự sang trạm khác cùng khu vực. Không chọn = in như cấu hình máy in ở trên",
+    'printerSetting_zoneRoutesNoZone':
+        "Chưa có khu vực nào. Đặt khu vực cho trạm in (Tên trạm in → Khu vực) trước",
+    'printerSetting_zoneRoutesAny': "Không theo khu vực",
+    'printerSetting_zoneBackupUsed':
+        "Trạm @from đã tắt — đã in qua @to (cùng khu vực @zone)",
     'printerSetting_agentNoAgentHint':
         "Chưa có trạm in nào đang bật. Khi máy in không in được, app sẽ tự in qua trạm in nếu cửa hàng có",
     'printerSetting_agentNoPrinters': "Chưa có máy in nào",
@@ -526,6 +541,21 @@ const Map<String, Map<String, String>> agentTranslations = {
     'printerSetting_agentNameSuggestFloor2': "Floor 2",
     'printerSetting_agentNameSuggestKitchen': "Kitchen",
     'printerSetting_agentNameTitle': "Print station name",
+    'printerSetting_agentZoneTitle': "Area",
+    'printerSetting_agentZoneHint':
+        "Group stations by area (Kitchen, Bar...) to find them easily when a shop has many stations",
+    'printerSetting_agentZoneNone': "No area",
+    'printerSetting_tabPrinters': "Printers",
+    'printerSetting_tabJobs': "Jobs",
+    'printerSetting_tabSettings': "Settings",
+    'printerSetting_zoneRoutesTitle': "Receiving area",
+    'printerSetting_zoneRoutesHint':
+        "Pick an area per function: the slip prints on ONE active station in that area, falling back to another station in the same area. No area = print as configured above",
+    'printerSetting_zoneRoutesNoZone':
+        "No areas yet. Set an area on a station first (Station name → Area)",
+    'printerSetting_zoneRoutesAny': "Not by area",
+    'printerSetting_zoneBackupUsed':
+        "Station @from is off — printed via @to (same area @zone)",
     'printerSetting_agentNoAgentHint':
         "No print station is online. When a printer fails, the app prints through a print station if the company has one",
     'printerSetting_agentNoPrinters': "No printers yet",

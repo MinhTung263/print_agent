@@ -14,7 +14,12 @@ dependencies:
   # Cùng repo: app lấy module qua git thì đường dẫn này vẫn đúng.
   print_agent_core:
     path: ../print_agent_core
-  printer_label: ^2.5.1
+  # Tạm thời lấy từ git (nhánh master) vì printer_label còn đang cập nhật nhiều (cờ UDP, hạn chờ
+  # gửi...); khi ổn định đổi lại bản trên pub.dev.
+  printer_label:
+    git:
+      url: https://github.com/MinhTung263/printer_label.git
+      ref: master
   get: ^4.7.3
   collection: ^1.19.0
   intl: '>=0.19.0 <1.0.0'

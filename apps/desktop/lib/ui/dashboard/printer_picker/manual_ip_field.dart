@@ -88,8 +88,7 @@ class _ManualIpFieldState extends State<ManualIpField> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: AgentColors.card,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: AgentColors.border),
+        borderRadius: BorderRadius.circular(16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

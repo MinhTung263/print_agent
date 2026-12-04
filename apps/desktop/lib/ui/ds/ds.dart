@@ -200,5 +200,5 @@ class AppDivider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      const Divider(height: 1, thickness: 1, color: Color(0xFFEDEFF2));
+      const Divider(height: 1, thickness: 0.5, color: Color(0x24000000));
 }

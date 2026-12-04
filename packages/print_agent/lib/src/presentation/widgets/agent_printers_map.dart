@@ -40,7 +40,7 @@ class AgentPrintersMap extends StatelessWidget {
         AgentPeersVisibility.ensureLoaded();
         final showPeers = AgentPeersVisibility.show.value;
         final peers = showPeers
-            ? agentPeerEntries(online)
+            ? agentGroupByZone(agentPeerEntries(online))
             : const <AgentPeerEntry>[];
         return AgentNetworkMap(
           cloud: AgentMapNode(
@@ -114,6 +114,7 @@ class AgentPrintersMap extends StatelessWidget {
               ),
           ],
           nodesLabel: LocaleKeys.printerSetting_agentZoneMyPrinters.tr,
+          zone: service.zone,
           clusters: [for (final e in peers) agentPeerCluster(e)],
           clustersLabel: !showPeers
               ? null
@@ -201,7 +202,6 @@ class AgentPrintersMap extends StatelessWidget {
       !PrintAgentUi.usbSupported && p.refKind == AgentPrinterKind.usb;
 
   /// Chi tiết một máy in của máy này (bảng hiện khi bấm máy in trên sơ đồ).
-  @visibleForTesting
   static AgentPrinterDetail detailOf(
     AgentPrinterStatus<AgentPrinterRef> s,
     Set<String> off,

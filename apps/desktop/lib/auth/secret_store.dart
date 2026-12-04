@@ -1,4 +1,10 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import '../agent/agent_store.dart';
 
 /// Kho bí mật (mật khẩu, token) — tách để test thay bằng bộ nhớ.
 abstract interface class SecretStore {
@@ -24,8 +30,24 @@ class SecureSecretStore implements SecretStore {
 
   final FlutterSecureStorage _storage;
 
+  /// Debug trên macOS: app ký tạm nên mỗi lần build Keychain lại hỏi mật khẩu
+  /// máy. Chỉ khi chạy debug (không bao giờ ở bản phát hành) dùng tệp thay Keychain.
+  static bool get _useDebugFile => kDebugMode && Platform.isMacOS;
+
+  static File get _debugFile =>
+      File('${AgentStore.directory.path}/debug_secrets.json');
+
+  static Map<String, dynamic> _readDebugFile() {
+    try {
+      return jsonDecode(_debugFile.readAsStringSync()) as Map<String, dynamic>;
+    } catch (_) {
+      return {};
+    }
+  }
+
   @override
   Future<String?> read(String key) async {
+    if (_useDebugFile) return _readDebugFile()[key] as String?;
     try {
       return await _storage.read(key: key);
     } catch (_) {
@@ -35,6 +57,15 @@ class SecureSecretStore implements SecretStore {
 
   @override
   Future<void> write(String key, String? value) async {
+    if (_useDebugFile) {
+      try {
+        final m = _readDebugFile();
+        value == null ? m.remove(key) : m[key] = value;
+        AgentStore.directory.createSync(recursive: true);
+        _debugFile.writeAsStringSync(jsonEncode(m));
+      } catch (_) {}
+      return;
+    }
     try {
       value == null
           ? await _storage.delete(key: key)

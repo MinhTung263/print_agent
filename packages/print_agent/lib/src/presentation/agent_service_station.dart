@@ -46,6 +46,12 @@ class AgentServiceStation implements AgentStation {
   Future<void> setName(String name) => _service.setName(name);
 
   @override
+  String get zone => _service.zone.value;
+
+  @override
+  Future<void> setZone(String zone) => _service.setZone(zone);
+
+  @override
   bool get boundElsewhere => _service.boundElsewhere;
 
   @override

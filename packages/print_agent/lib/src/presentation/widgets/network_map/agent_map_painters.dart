@@ -1,14 +1,21 @@
+import 'dart:math' as math;
 import 'dart:ui' show PathMetric;
 import 'package:flutter/material.dart';
 import 'package:print_agent/src/presentation/agent_widgets.dart';
 import 'package:print_agent/src/presentation/kit/kit.dart';
 import 'package:print_agent/src/presentation/widgets/network_map/agent_map_node.dart';
 
-Color agentLinkColor(AgentLinkState s) => switch (s) {
-  AgentLinkState.connected => AppColors.successGreen,
-  AgentLinkState.disconnected => AppColors.errorRed,
-  AgentLinkState.inactive => AppColors.dsGray5,
-};
+Color agentLinkColor(AgentLinkState s) => PrintAgentUi.softMap
+    ? switch (s) {
+        AgentLinkState.connected => const Color(0xFF34C759),
+        AgentLinkState.disconnected => const Color(0xFFFF3B30),
+        AgentLinkState.inactive => const Color(0xFFAEAEB2),
+      }
+    : switch (s) {
+        AgentLinkState.connected => AppColors.successGreen,
+        AgentLinkState.disconnected => AppColors.errorRed,
+        AgentLinkState.inactive => AppColors.dsGray5,
+      };
 
 /// Một đường nối (so sánh theo giá trị để biết khi nào cần tính lại).
 @immutable
@@ -73,8 +80,12 @@ class AgentLinkGeometry {
         // Đứt nét: mất kết nối (đỏ) / không dùng được (xám).
         final dashed = Path();
         for (final metric in path.computeMetrics()) {
-          for (var d = 0.0; d < metric.length; d += 13) {
-            dashed.addPath(metric.extractPath(d, d + 7), Offset.zero);
+          final soft = PrintAgentUi.softMap;
+          for (var d = 0.0; d < metric.length; d += soft ? 9 : 13) {
+            dashed.addPath(
+              metric.extractPath(d, d + (soft ? 4 : 7)),
+              Offset.zero,
+            );
           }
         }
         this.dashed.add((dashed, color));
@@ -116,23 +127,25 @@ class AgentLinksPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final soft = PrintAgentUi.softMap;
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
     for (final (path, color) in geometry.solid) {
       canvas.drawPath(
         path,
         paint
-          ..color = color.withValues(alpha: 0.55)
-          ..strokeWidth = 2.6,
+          ..color = color.withValues(alpha: soft ? 0.7 : 0.55)
+          ..strokeWidth = soft ? 1.8 : 2.6,
       );
     }
     for (final (path, color) in geometry.dashed) {
       canvas.drawPath(
         path,
         paint
-          ..color = color.withValues(alpha: 0.4)
-          ..strokeWidth = 2,
+          ..color = color.withValues(alpha: soft ? 0.65 : 0.4)
+          ..strokeWidth = soft ? 1.6 : 2,
       );
     }
   }
@@ -150,8 +163,33 @@ class AgentFlowPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final soft = PrintAgentUi.softMap;
     final dot = Paint();
+    final halo = Paint();
     for (final (metric, color) in geometry.flows) {
+      if (soft) {
+        // Một "sao chổi" nhỏ chạy dọc đường: đầu sáng + đuôi mờ dần, mờ vào / ra ở hai đầu
+        // đường (không chồng lên nút) — nhìn là biết đang truyền dữ liệu, không rối.
+        final len = metric.length;
+        if (len < 12) continue;
+        final t = progress.value;
+        final fade = math.sin(math.pi * t).clamp(0.0, 1.0);
+        for (var k = 0; k < 6; k++) {
+          final back = k * 5.0;
+          final at = len * t - back;
+          if (at < 0) break;
+          final tangent = metric.getTangentForOffset(at);
+          if (tangent == null) continue;
+          final a = (1 - k / 6) * fade;
+          dot.color = color.withValues(alpha: 0.95 * a);
+          if (k == 0) {
+            halo.color = color.withValues(alpha: 0.2 * fade);
+            canvas.drawCircle(tangent.position, 7, halo);
+          }
+          canvas.drawCircle(tangent.position, 3.2 - k * 0.35, dot);
+        }
+        continue;
+      }
       dot.color = color.withValues(alpha: 0.9);
       for (final offset in const [0.0, 0.5]) {
         final t = (progress.value + offset) % 1.0;

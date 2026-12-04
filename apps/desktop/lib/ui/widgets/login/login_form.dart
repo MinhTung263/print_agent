@@ -98,7 +98,7 @@ class _LoginFormState extends State<LoginForm> {
               onPressed: widget.loading ? null : widget.onSubmit,
               style: FilledButton.styleFrom(
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(10),
                 ),
               ),
               child: widget.loading
@@ -132,7 +132,7 @@ class _LoginFormState extends State<LoginForm> {
       prefixIcon: Icon(icon, size: 20, color: AgentColors.textSecondary),
       suffixIcon: suffix,
       filled: true,
-      fillColor: const Color(0xFFF8FAFC),
+      fillColor: Colors.white,
       contentPadding: const EdgeInsets.symmetric(vertical: 16),
       enabledBorder: border(AgentColors.border),
       focusedBorder: border(AgentColors.primary, 1.6),

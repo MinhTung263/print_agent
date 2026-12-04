@@ -19,6 +19,7 @@ import 'desktop/firewall_guard.dart';
 import 'desktop/single_instance.dart';
 import 'network/local_network_banner.dart';
 import 'ui/agent_theme.dart';
+import 'ui/dashboard/desktop_page_layout.dart';
 import 'ui/dashboard/add_printer_action.dart';
 import 'ui/dashboard/agent_settings_card.dart';
 import 'ui/dashboard/printer_settings_panel.dart';
@@ -116,6 +117,12 @@ Future<void> main(List<String> args) async {
   // Máy in LAN chỉ hiện xanh khi mở được cổng in (hoặc từ chối nhưng đúng máy theo MAC).
   AgentPrinterWatchdog.aliveCheck = (p) =>
       AgentPrinter.reachable(p.refAddress ?? '', mac: p.refMac);
+  PrintAgentUi.pageLayout = (parts) => DesktopPageLayout(
+    parts: parts,
+    agent: agent,
+    banner: const LocalNetworkBanner(),
+    updater: updater,
+  );
   // Chưa đăng nhập thì luôn hiện cửa sổ (chạy ẩn cũng không làm được gì).
   final startHidden = args.contains(Autostart.backgroundArg) && config.ready;
   await DesktopShell.initWindow(startHidden: startHidden);
@@ -145,7 +152,6 @@ Future<void> main(List<String> args) async {
         builder: (_, _) => agent.config.ready
             ? AgentPage(
                 side: [
-                  const LocalNetworkBanner(),
                   UpdateCard(updater: updater),
                   const AgentSettingsCard(),
                 ],

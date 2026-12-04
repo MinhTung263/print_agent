@@ -1,3 +1,5 @@
+import '../glass/glass_surface.dart';
+import '../glass/glass_tokens.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -464,96 +466,104 @@ class _PrinterPickerDialogState extends State<_PrinterPickerDialog> {
   Widget build(BuildContext context) {
     final all = _all;
     return Dialog(
-      backgroundColor: AgentColors.bg,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      elevation: 0,
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.all(24),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 520, maxHeight: 640),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 22, 24, 18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              PrinterPickerHeader(
-                scanning: _scanning,
-                onRescan: () => unawaited(_scan()),
-              ),
-              const SizedBox(height: 16),
-              // Danh sách + nhập IP tay cuộn chung: nội dung cao (gợi ý, ô nhập IP) không
-              // làm hộp tràn khỏi cửa sổ, nút "Dùng máy in này" luôn thấy.
-              Flexible(
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      if (all.isEmpty)
-                        PrinterPickerEmpty(
-                          scanning: _scanning,
-                          networks: _networks,
-                        )
-                      else
-                        for (var i = 0; i < all.length; i++) ...[
-                          if (i > 0) const SizedBox(height: 8),
-                          // Chỉ máy đã có trong trạm mới đọc trạng thái sống (Obx): GetX báo lỗi
-                          // nếu Obx không đọc biến Rx nào.
-                          if (_showsConnection(all[i]))
-                            Obx(
-                              () => _tile(
-                                all[i],
-                                widget.connectedOf!(all[i].address),
-                              ),
-                            )
-                          else
-                            _tile(all[i], null),
+        child: GlassSurface(
+          radius: GlassRadius.sheet,
+          blur: GlassBlur.bar,
+          fill: GlassColors.glassFillStrong,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 22, 24, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                PrinterPickerHeader(
+                  scanning: _scanning,
+                  onRescan: () => unawaited(_scan()),
+                ),
+                const SizedBox(height: 16),
+                // Danh sách + nhập IP tay cuộn chung: nội dung cao (gợi ý, ô nhập IP) không
+                // làm hộp tràn khỏi cửa sổ, nút "Dùng máy in này" luôn thấy.
+                Flexible(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (all.isEmpty)
+                          PrinterPickerEmpty(
+                            scanning: _scanning,
+                            networks: _networks,
+                          )
+                        else
+                          for (var i = 0; i < all.length; i++) ...[
+                            if (i > 0) const SizedBox(height: 8),
+                            // Chỉ máy đã có trong trạm mới đọc trạng thái sống (Obx): GetX báo lỗi
+                            // nếu Obx không đọc biến Rx nào.
+                            if (_showsConnection(all[i]))
+                              Obx(
+                                () => _tile(
+                                  all[i],
+                                  widget.connectedOf!(all[i].address),
+                                ),
+                              )
+                            else
+                              _tile(all[i], null),
+                          ],
+                        if (_usbHints.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          PrinterUsbHints(hints: _usbHints),
                         ],
-                      if (_usbHints.isNotEmpty) ...[
                         const SizedBox(height: 12),
-                        PrinterUsbHints(hints: _usbHints),
+                        ManualIpField(
+                          discovery: widget.discovery,
+                          onFound: _addManual,
+                        ),
                       ],
-                      const SizedBox(height: 12),
-                      ManualIpField(
-                        discovery: widget.discovery,
-                        onFound: _addManual,
-                      ),
-                    ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  if (widget.current.isNotEmpty && !widget.multi)
-                    TextButton(
-                      onPressed: () => Navigator.of(context).pop(''),
-                      style: TextButton.styleFrom(
-                        foregroundColor: AgentColors.error,
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    if (widget.current.isNotEmpty && !widget.multi)
+                      TextButton(
+                        onPressed: () => Navigator.of(context).pop(''),
+                        style: TextButton.styleFrom(
+                          foregroundColor: AgentColors.error,
+                        ),
+                        child: const Text('Bỏ chọn máy in'),
                       ),
-                      child: const Text('Bỏ chọn máy in'),
+                    const Spacer(),
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('Huỷ'),
                     ),
-                  const Spacer(),
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Huỷ'),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton(
-                    onPressed:
-                        (widget.multi ? _checked.isEmpty : _selected == null) ||
-                            _settingUp
-                        ? null
-                        : () => unawaited(_confirm()),
-                    child: _settingUp
-                        ? AgentSpinner(size: 16, color: Colors.white)
-                        : Text(
-                            widget.multi
-                                ? 'Thêm ${_checked.length} máy in'
-                                : 'Dùng máy in này',
-                          ),
-                  ),
-                ],
-              ),
-            ],
+                    const SizedBox(width: 8),
+                    FilledButton(
+                      onPressed:
+                          (widget.multi
+                                  ? _checked.isEmpty
+                                  : _selected == null) ||
+                              _settingUp
+                          ? null
+                          : () => unawaited(_confirm()),
+                      child: _settingUp
+                          ? AgentSpinner(size: 16, color: Colors.white)
+                          : Text(
+                              widget.multi
+                                  ? 'Thêm ${_checked.length} máy in'
+                                  : 'Dùng máy in này',
+                            ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

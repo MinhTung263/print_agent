@@ -1,11 +1,14 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:window_manager/window_manager.dart';
 
 import '../agent/desktop_agent.dart';
 import '../auth/auth_service.dart';
 import '../auth/saved_login.dart';
-import 'agent_theme.dart';
+import 'glass/glass_surface.dart';
+import 'glass/glass_tokens.dart';
 import 'widgets/login/brand_panel.dart';
 import 'widgets/login/company_picker.dart';
 import 'widgets/login/login_form.dart';
@@ -154,54 +157,66 @@ class _LoginPageState extends State<LoginPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: LayoutBuilder(
-        builder: (context, c) {
-          final wide = c.maxWidth >= 860;
-          final card = Container(
-            constraints: const BoxConstraints(maxWidth: 440),
-            padding: const EdgeInsets.all(28),
-            decoration: BoxDecoration(
-              color: AgentColors.card,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF0F172A).withValues(alpha: 0.06),
-                  blurRadius: 30,
-                  offset: const Offset(0, 12),
-                ),
-              ],
+      backgroundColor: Colors.transparent,
+      body: GlassBackdrop(
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: LayoutBuilder(
+                builder: (context, c) {
+                  final wide = c.maxWidth >= 860;
+                  final card = ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 440),
+                    child: GlassSurface(
+                      radius: GlassRadius.sheet,
+                      blur: GlassBlur.bar,
+                      fill: GlassColors.glassFillStrong,
+                      padding: const EdgeInsets.all(32),
+                      child: _panel(),
+                    ),
+                  );
+                  if (!wide) {
+                    return Center(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          children: [
+                            const BrandHeader(),
+                            const SizedBox(height: 20),
+                            card,
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+                  return Row(
+                    children: [
+                      const Expanded(flex: 5, child: BrandPanel()),
+                      Expanded(
+                        flex: 6,
+                        child: Center(
+                          child: SingleChildScrollView(
+                            padding: const EdgeInsets.all(32),
+                            child: card,
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
             ),
-            child: _panel(),
-          );
-          if (!wide) {
-            return Center(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  children: [
-                    const BrandHeader(),
-                    const SizedBox(height: 20),
-                    card,
-                  ],
-                ),
+            // macOS không có thanh tiêu đề: kéo dải trên cùng để di chuyển cửa sổ.
+            if (Platform.isMacOS)
+              const Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: 32,
+                child: DragToMoveArea(child: SizedBox.expand()),
               ),
-            );
-          }
-          return Row(
-            children: [
-              const Expanded(flex: 5, child: BrandPanel()),
-              Expanded(
-                flex: 6,
-                child: Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(32),
-                    child: card,
-                  ),
-                ),
-              ),
-            ],
-          );
-        },
+          ],
+        ),
       ),
     );
   }

@@ -65,3 +65,14 @@ abstract class PrintRelayTransport {
   /// hiện tại rồi phát lại mỗi khi rớt / nối lại (để app hiển thị tức thì).
   Stream<bool> watchConnection();
 }
+
+/// Tuỳ chọn của kênh: trạm báo "tắt chủ động" (người dùng tắt / thoát app) trước khi
+/// gỡ trạng thái trực tuyến, để máy khác phân biệt với trạm bị lỗi / rớt mạng.
+/// Tách riêng để kênh cũ không phải cài.
+abstract interface class PrintRelayGoodbye {
+  /// Trạm có mã Agent [agentId] vừa tắt chủ động.
+  Future<void> sayGoodbye(String agentId);
+
+  /// Mã Agent của các trạm vừa báo tắt chủ động (chỉ tin MỚI, không phát lại tin cũ).
+  Stream<String> watchGoodbyes();
+}

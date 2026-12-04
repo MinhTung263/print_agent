@@ -44,11 +44,18 @@ class AgentMapHeader extends StatelessWidget {
           ),
         ),
         if (onArrange != null)
-          AgentMapHeaderAction(icon: Icons.swap_vert_rounded, onTap: onArrange),
+          AgentMapHeaderAction(
+            icon: Icons.swap_vert_rounded,
+            onTap: onArrange,
+            tooltip: 'Đổi thứ tự các trạm và máy in trên sơ đồ',
+            label: PrintAgentUi.compactToolbar ? 'Sắp xếp' : null,
+          ),
         // Máy Agent: "Thêm máy in" ngay trên sơ đồ (trước đây chỉ có trong hộp đổi tên trạm in).
         if (isAgent && PrintAgentUi.onAddPrinter != null)
           AgentMapHeaderAction(
             icon: Icons.add_rounded,
+            tooltip: 'Thêm máy in cho trạm này',
+            label: PrintAgentUi.compactToolbar ? 'Thêm máy in' : null,
             onTap: () => unawaited(PrintAgentUi.onAddPrinter!()),
           ),
         // Máy Agent: hiện / ẩn các trạm in khác cùng công ty (mặc định ẩn).
@@ -58,6 +65,11 @@ class AgentMapHeader extends StatelessWidget {
               icon: AgentPeersVisibility.show.value
                   ? Icons.visibility_rounded
                   : Icons.visibility_off_rounded,
+              tooltip: AgentPeersVisibility.show.value
+                  ? 'Đang hiện các trạm in khác — bấm để ẩn'
+                  : 'Đang ẩn các trạm in khác — bấm để hiện',
+              label: PrintAgentUi.compactToolbar ? 'Trạm khác' : null,
+              active: AgentPeersVisibility.show.value,
               onTap: () => unawaited(
                 AgentPeersVisibility.set(!AgentPeersVisibility.show.value),
               ),
@@ -70,6 +82,8 @@ class AgentMapHeader extends StatelessWidget {
             return offlineAgents!() > 0
                 ? AgentMapHeaderAction(
                     icon: Icons.delete_sweep_rounded,
+                    tooltip: 'Xoá các trạm đã tắt khỏi sơ đồ',
+                    label: PrintAgentUi.compactToolbar ? 'Xoá trạm tắt' : null,
                     onTap: onClearOffline,
                   )
                 : const SizedBox.shrink();
@@ -77,6 +91,8 @@ class AgentMapHeader extends StatelessWidget {
         Obx(
           () => AgentMapHeaderAction(
             icon: Icons.refresh_rounded,
+            tooltip: 'Kiểm tra lại các máy in',
+            label: PrintAgentUi.compactToolbar ? 'Làm mới' : null,
             onTap: onRefresh,
             busy: PrintAgentUi.station.watchdog.isChecking.value,
           ),

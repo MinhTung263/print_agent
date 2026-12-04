@@ -134,6 +134,14 @@ class PrintRelayStation {
     _jobsSub = null;
     _lan = null;
     await lanServer?.stop();
+    // Tắt chủ động: báo trước để máy khác không nhầm với trạm bị lỗi.
+    final id = stationId;
+    final t = transport;
+    if (id != null && t is PrintRelayGoodbye) {
+      try {
+        await (t as PrintRelayGoodbye).sayGoodbye(id);
+      } catch (_) {}
+    }
     try {
       await transport.goOffline();
     } catch (_) {}

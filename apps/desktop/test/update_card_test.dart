@@ -74,7 +74,7 @@ void main() {
       final u = make(current: '0.2.0+1');
       await pump(t, u);
       expect(find.text('Phiên bản 0.2.0+1'), findsOneWidget);
-      await t.tap(find.text('Kiểm tra cập nhật'));
+      await t.tap(find.text('Kiểm tra'));
       await t.pumpAndSettle();
       expect(find.text('Đã là bản mới nhất.'), findsOneWidget);
       u.dispose();

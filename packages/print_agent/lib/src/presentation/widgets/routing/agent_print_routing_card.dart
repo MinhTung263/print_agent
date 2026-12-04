@@ -1,6 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:print_agent/src/data/agent_zone_routes.dart';
+import 'package:print_agent/src/data/known_agents.dart';
+import 'package:print_agent/src/domain/agent_zone.dart';
 import 'package:print_agent/src/domain/entities/agent_print_route.dart';
 import 'package:print_agent/src/domain/ports/agent_host.dart';
 import 'package:print_agent/src/domain/ports/agent_print_routing_store.dart';
@@ -113,6 +116,7 @@ class _AgentPrintRoutingCardState extends State<AgentPrintRoutingCard> {
               leftLabel: LocaleKeys.printerSetting_routingAskCopies,
               mainAxisSize: MainAxisSize.max,
             ),
+            const _ZoneRoutes(),
             const AppText(
               LocaleKeys.printerSetting_routingHowTo,
               variant: .caption,
@@ -201,4 +205,101 @@ class _Cell extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
     child: child,
   );
+}
+
+/// "Khu vực nhận phiếu": mỗi chức năng chọn một khu vực (hoặc không). Khu vực lấy từ
+/// các trạm đã đặt khu vực (kể cả trạm đã tắt gần đây) và máy này. Chưa có khu vực
+/// nào thì chỉ hiện hướng dẫn đặt khu vực cho trạm.
+class _ZoneRoutes extends StatelessWidget {
+  const _ZoneRoutes();
+
+  static const _none = '\u0000none';
+
+  @override
+  Widget build(BuildContext context) {
+    return Obx(() {
+      AgentZoneRoutes.ensureLoaded();
+      final assigned = AgentZoneRoutes.routes;
+      final zones = <String>{
+        for (final k in KnownAgents.items)
+          if (AgentZone.of(k.info).isNotEmpty) AgentZone.of(k.info),
+        if (PrintAgentUi.station.zone.trim().isNotEmpty)
+          PrintAgentUi.station.zone.trim(),
+        ...assigned.values,
+      }.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+      return AppColumn(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: AppSpace.xs,
+        children: [
+          const AppText(
+            LocaleKeys.printerSetting_zoneRoutesTitle,
+            variant: .title,
+          ),
+          AppText(
+            zones.isEmpty
+                ? LocaleKeys.printerSetting_zoneRoutesNoZone
+                : LocaleKeys.printerSetting_zoneRoutesHint,
+            variant: .caption,
+            tone: .secondary,
+            maxLines: 4,
+          ),
+          if (zones.isNotEmpty)
+            for (final f in AgentPrintFunction.values)
+              // Tem nhãn in ra máy in tem của máy đang bán, không đi theo khu vực.
+              if (f != AgentPrintFunction.label)
+                Row(
+                  children: [
+                    Expanded(
+                      child: AppText.raw(f.title, variant: .body, maxLines: 1),
+                    ),
+                    PopupMenuButton<String>(
+                      tooltip: f.title,
+                      onSelected: (z) => unawaited(
+                        AgentZoneRoutes.set(f.value, z == _none ? null : z),
+                      ),
+                      itemBuilder: (_) => [
+                        PopupMenuItem(
+                          value: _none,
+                          child: AppText(
+                            LocaleKeys.printerSetting_zoneRoutesAny,
+                            variant: .body,
+                          ),
+                        ),
+                        for (final z in zones)
+                          PopupMenuItem(
+                            value: z,
+                            child: AppText.raw(z, variant: .body),
+                          ),
+                      ],
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 10,
+                          horizontal: 6,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            assigned[f.value] == null
+                                ? const AppText(
+                                    LocaleKeys.printerSetting_zoneRoutesAny,
+                                    variant: .caption,
+                                    tone: .tertiary,
+                                  )
+                                : AppText.raw(
+                                    assigned[f.value]!,
+                                    variant: .body,
+                                    textColor: AppColors.primaryBlueBase,
+                                  ),
+                            const Icon(Icons.expand_more_rounded, size: 18),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+        ],
+      );
+    });
+  }
 }

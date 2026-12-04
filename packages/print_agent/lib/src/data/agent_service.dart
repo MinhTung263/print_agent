@@ -19,6 +19,7 @@ import '../l10n/agent_locale_keys.dart';
 import '../print_agent_module.dart';
 import 'agent_device_identity.dart';
 import 'agent_device_name.dart';
+import 'agent_zone_routes.dart';
 import 'agent_job_handler.dart';
 import 'agent_job_log_store.dart';
 import 'agent_map_layout.dart';
@@ -79,6 +80,9 @@ class AgentService<P extends AgentPrinterRef> {
   /// không hậu tố dùng làm mặc định.
   static const String _nameStorageKey = 'print_station_name';
 
+  /// Khu vực của trạm theo công ty (`print_station_zone_{công ty}`).
+  static const String _zoneStorageKey = 'print_station_zone';
+
   final AgentPrinterGateway<P> _gateway;
   final AgentJobPrinter<P> _printer;
 
@@ -109,6 +113,8 @@ class AgentService<P extends AgentPrinterRef> {
 
   String get _nameKey => '${_nameStorageKey}_$_companyKey';
 
+  String get _zoneKey => '${_zoneStorageKey}_$_companyKey';
+
   /// Tên người dùng đặt cho máy Agent này ở công ty hiện tại — trống thì dùng
   /// tên thiết bị.
   late final RxString name = RxString(_loadName());
@@ -116,6 +122,18 @@ class AgentService<P extends AgentPrinterRef> {
   String _loadName() =>
       (_storage.get(_nameKey) ?? _storage.get(_nameStorageKey))?.toString() ??
       '';
+
+  /// Khu vực người dùng gán cho trạm này ("Bếp", "Quầy bar"...); trống = chưa phân.
+  late final RxString zone = RxString(_loadZone());
+
+  String _loadZone() => _storage.get(_zoneKey)?.toString() ?? '';
+
+  /// Gán khu vực; đang là Agent thì báo ngay cho các máy khác.
+  Future<void> setZone(String value) async {
+    zone.value = value.trim();
+    await _storage.put(_zoneKey, zone.value);
+    if (relay.isStation.value) await relay.refreshStationInfo();
+  }
 
   /// Đặt tên máy Agent; đang là Agent thì báo ngay cho các máy khác.
   Future<void> setName(String value) async {
@@ -185,6 +203,7 @@ class AgentService<P extends AgentPrinterRef> {
 
   Map<String, Object?> _info() => AgentStationInfo.build(
     name: displayName,
+    zone: zone.value,
     model: AgentDeviceName.model,
     builtIn: _gateway.hasBuiltIn ? _printer.builtInSpec() : null,
     builtInConnected: _gateway.builtInConnected,
@@ -409,6 +428,7 @@ class AgentService<P extends AgentPrinterRef> {
     if (_companyLoaded == key) return;
     _companyLoaded = key;
     name.value = _loadName();
+    zone.value = _loadZone();
     jobs.reset();
   }
 
@@ -557,6 +577,29 @@ class AgentService<P extends AgentPrinterRef> {
   /// Máy in tích hợp của các Agent đã BẬT và đang trực tuyến, dạng máy in của
   /// app (Agent tắt thì tạm bỏ qua, báo nhẹ một lần).
   Future<List<P>> peerBuiltInPrinters() => sender.peerBuiltIns();
+
+  /// Chức năng [functionValue] có gán "khu vực nhận phiếu" không ([routed]) và trạm
+  /// được chọn trong khu vực đó ([stationId], `null` = khu vực chưa có trạm nào bật
+  /// dùng được → nơi gọi in như cũ).
+  Future<({bool routed, String? stationId})> zoneRouteFor(
+    int functionValue,
+  ) async {
+    if (AgentZoneRoutes.zoneOf(functionValue) == null) {
+      return (routed: false, stationId: null);
+    }
+    final online = await relay.currentStations(
+      firstWait: const Duration(seconds: 4),
+    );
+    PeerBuiltInPrinters.ensureLoaded();
+    return (
+      routed: true,
+      stationId: AgentZoneRoutes.stationFor(
+        functionValue,
+        online: online,
+        allowed: PeerBuiltInPrinters.enabledStationIds(),
+      ),
+    );
+  }
 
   // --- Máy gửi -----------------------------------------------------------------
 

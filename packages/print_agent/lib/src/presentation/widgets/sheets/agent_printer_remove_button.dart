@@ -2,12 +2,20 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:print_agent/src/presentation/kit/kit.dart';
+import 'package:print_agent/src/presentation/widgets/sheets/agent_grouped.dart';
 import 'package:print_agent/src/presentation/widgets/sheets/agent_printer_detail_sheet.dart';
 
 /// "Xoá máy in" ngay trong chi tiết máy in trên sơ đồ: hỏi xác nhận, xoá, đóng bảng
 /// và báo kết quả.
 class AgentPrinterRemoveButton extends StatelessWidget {
-  const AgentPrinterRemoveButton({super.key, required this.detail});
+  const AgentPrinterRemoveButton({
+    super.key,
+    required this.detail,
+    this.grouped = false,
+  });
+
+  /// Dạng một hàng bấm được (chữ đỏ) trong [AgentGroup].
+  final bool grouped;
 
   final AgentPrinterDetail detail;
 
@@ -39,9 +47,15 @@ class AgentPrinterRemoveButton extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => PrintAgentUi.kit.button(
-    title: LocaleKeys.printerSetting_agentPrinterRemove,
-    onPressed: () => unawaited(_confirm()),
-    backgroundColor: AppColors.errorRed,
-  );
+  Widget build(BuildContext context) => grouped
+      ? AgentGroupRow(
+          title: LocaleKeys.printerSetting_agentPrinterRemove.tr,
+          titleColor: AppColors.errorRed,
+          onTap: () => unawaited(_confirm()),
+        )
+      : PrintAgentUi.kit.button(
+          title: LocaleKeys.printerSetting_agentPrinterRemove,
+          onPressed: () => unawaited(_confirm()),
+          backgroundColor: AppColors.errorRed,
+        );
 }

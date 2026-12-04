@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:print_agent/src/domain/entities/agent_test_print_result.dart';
 import 'package:print_agent/src/presentation/kit/kit.dart';
 
+import 'agent_grouped.dart';
+
 /// Nút "In thử" trong chi tiết máy in: bấm là in một phiếu thử ra đúng máy in
 /// đó; trong lúc in hiện vòng xoay (không bấm lại được), xong báo kết quả.
 class AgentTestPrintButton extends StatefulWidget {
@@ -11,7 +13,11 @@ class AgentTestPrintButton extends StatefulWidget {
     super.key,
     required this.name,
     required this.onTestPrint,
+    this.grouped = false,
   });
+
+  /// Dạng một hàng bấm được trong [AgentGroup].
+  final bool grouped;
 
   final String name;
   final Future<AgentTestPrintResult> Function() onTestPrint;
@@ -56,6 +62,15 @@ class _AgentTestPrintButtonState extends State<AgentTestPrintButton> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.grouped) {
+      return AgentGroupRow(
+        title: LocaleKeys.printerSetting_agentTestPrint.tr,
+        subtitle: LocaleKeys.printerSetting_agentTestPrintHint.tr,
+        titleColor: AppColors.primaryBlueBase,
+        onTap: _busy ? null : () => unawaited(_run()),
+        trailing: _busy ? PrintAgentUi.kit.spinner(size: 18) : null,
+      );
+    }
     return BaseCard.section(
       child: AppRow(
         spacing: AppSpace.md,

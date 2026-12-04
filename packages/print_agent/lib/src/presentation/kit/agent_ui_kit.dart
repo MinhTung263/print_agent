@@ -1,11 +1,14 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
 import 'package:print_agent/src/domain/entities/agent_printer_ref.dart';
 
+import '../../data/agent_failover_watcher.dart';
 import '../../domain/ports/agent_host.dart';
 import '../../domain/ports/agent_print_routing_store.dart';
 import '../ports/agent_station.dart';
+import '../widgets/sheets/agent_failover_sheet.dart';
 
 /// Cỡ / đậm chữ — cùng tên với design system của app EasyPOS.
 enum AgentTextVariant {
@@ -147,6 +150,46 @@ abstract interface class AgentUiKit {
   void dismissNotification();
 }
 
+/// Các khối của màn Trạm in để app chủ tự sắp xếp ([PrintAgentUi.pageLayout]).
+/// Khối `null` = không có ở trạng thái hiện tại (VD máy chưa là trạm in).
+class AgentPageParts {
+  const AgentPageParts({
+    required this.toggle,
+    required this.map,
+    this.mapCard,
+    this.jobLog,
+    this.stats,
+    this.doctor,
+    this.routing,
+    this.extras = const [],
+  });
+
+  /// Công tắc chính "Dùng máy này làm trạm in".
+  final Widget toggle;
+
+  /// Sơ đồ trạm và máy in (kèm nhật ký lệnh in khi là trạm in).
+  final Widget map;
+
+  /// Riêng thẻ sơ đồ (không kèm nhật ký) — app chủ muốn dựng danh sách máy in
+  /// của riêng mình thì dùng [jobLog] + [mapCard] thay cho [map].
+  final Widget? mapCard;
+
+  /// Riêng nhật ký lệnh in gần đây (chỉ khi máy là trạm in).
+  final Widget? jobLog;
+
+  /// Tên máy và thống kê.
+  final Widget? stats;
+
+  /// "Kiểm tra trạm in": cái gì ổn / cần xem.
+  final Widget? doctor;
+
+  /// "In theo chức năng".
+  final Widget? routing;
+
+  /// Thẻ riêng của app chủ (cập nhật, cài đặt...).
+  final List<Widget> extras;
+}
+
 /// Điểm nối giao diện module với app chủ: gọi [init] một lần lúc khởi động
 /// (sau `PrintAgentModule.init`).
 abstract final class PrintAgentUi {
@@ -165,6 +208,24 @@ abstract final class PrintAgentUi {
   /// dựng phần giao diện, module nhúng vào chi tiết máy in trên sơ đồ. `null` hoặc trả
   /// `null` = máy in này không có cài đặt riêng.
   static Widget? Function(AgentPrinterRef printer)? printerSettings;
+
+  /// Công tắc chính "Dùng máy này làm trạm in" do app chủ tự dựng (Agent máy tính
+  /// dùng thẻ lớn dễ nhìn). `notice` là lời nhắc khi máy đang là trạm của cửa hàng
+  /// khác (đã dịch sẵn). `null` = dùng công tắc mặc định của module.
+  static Widget Function({
+    required bool isOn,
+    required ValueChanged<bool> onChanged,
+    String? notice,
+  })?
+  stationHero;
+
+  /// Bố cục màn Trạm in do app chủ tự sắp xếp (Agent máy tính: công tắc lớn, các
+  /// thẻ chia theo thẻ chọn). `null` = bố cục mặc định của module.
+  static Widget Function(AgentPageParts parts)? pageLayout;
+
+  /// `true` = thẻ "Tình trạng trạm in" tự thu gọn thành một dòng khi mọi thứ đều ổn
+  /// (bấm để xem chi tiết). Mặc định `false` = luôn mở như cũ.
+  static bool collapseHealthyDoctor = false;
 
   /// Thiết bị này in được qua USB không? `false` (iPhone / iPad) = máy in USB hiện cảnh báo
   /// "không hỗ trợ" thay vì chờ kết nối mãi.
@@ -195,6 +256,28 @@ abstract final class PrintAgentUi {
   /// khoản. `null` = ẩn thẻ "In theo chức năng".
   static AgentPrintRoutingStore? printRouting;
 
+  /// `true` = nút biểu tượng ở đầu sơ đồ dạng thanh công cụ máy tính (nhỏ, không nền,
+  /// có chú thích). Mặc định `false` = nút lớn 44 dễ bấm bằng ngón tay.
+  static bool compactToolbar = false;
+
+  /// Chi tiết máy in dạng nhóm hàng kiểu macOS (công tắc, hàng hành động) mở trong bảng của
+  /// [AgentUiKit.showSheet]. Mặc định `true` (cả điện thoại lẫn máy tính); `false` = bảng cũ.
+  static bool groupedDetail = true;
+
+  /// Sơ đồ mạng vẽ mềm kiểu macOS: khung nhánh nền trắng bo tròn + bóng nhẹ (thay khung viền đậm),
+  /// đường nối mảnh màu hệ thống, nút viền mảnh. Mặc định `true` (cả điện thoại lẫn máy tính);
+  /// `false` = giao diện cũ.
+  static bool softMap = true;
+
+  /// Bật theo dõi Agent trong mạng: Agent mất mà không còn trạm nào thì hỏi máy này
+  /// có bật làm Agent không ([AgentFailoverWatcher]). Mặc định bật.
+  static bool failoverEnabled = true;
+
+  /// Cách hỏi người dùng khi cần có Agent thay. `null` = hộp hỏi mặc định của module.
+  static Future<bool> Function(AgentFailoverOffer offer)? failoverPrompt;
+
+  static AgentFailoverWatcher? _failover;
+
   /// [station]: điều khiển máy Agent của app chủ (màn Máy Agent cần).
   static void init(
     AgentUiKit kit, {
@@ -204,6 +287,15 @@ abstract final class PrintAgentUi {
     _kit = kit;
     _station = station ?? _station;
     PrintAgentUi.onAddPrinter = onAddPrinter ?? PrintAgentUi.onAddPrinter;
+    final st = _station;
+    // Dưới `flutter test` không tự bật (hẹn giờ nền làm test báo timer còn treo).
+    final inTest = Platform.environment.containsKey('FLUTTER_TEST');
+    if (failoverEnabled && !inTest && st != null && _failover == null) {
+      _failover = AgentFailoverWatcher(
+        station: st,
+        onOffer: (offer) => (failoverPrompt ?? AgentFailoverSheet.show)(offer),
+      )..start();
+    }
   }
 
   static AgentStation get station {

@@ -125,18 +125,22 @@ class _NodeShape extends StatelessWidget {
                       Colors.white,
                     )
                   : Colors.white),
-        border: Border.all(color: ring, width: 2),
+        border: Border.all(
+          color: ring.withValues(alpha: PrintAgentUi.softMap ? 0.85 : 1),
+          width: PrintAgentUi.softMap ? 1.5 : 2,
+        ),
         boxShadow: [
           BoxShadow(
-            color: ring.withValues(alpha: 0.22),
-            blurRadius: 12,
-            spreadRadius: 1,
+            color: ring.withValues(alpha: PrintAgentUi.softMap ? 0.16 : 0.22),
+            blurRadius: PrintAgentUi.softMap ? 14 : 12,
+            spreadRadius: PrintAgentUi.softMap ? 0 : 1,
+            offset: PrintAgentUi.softMap ? const Offset(0, 4) : Offset.zero,
           ),
         ],
       ),
       child: Icon(
-        node.icon,
-        size: size * 0.46,
+        PrintAgentUi.softMap ? _softIcon(node.icon) : node.icon,
+        size: size * (PrintAgentUi.softMap ? 0.5 : 0.46),
         // Agent khác: biểu tượng tím (màu nhận diện Agent); máy in: màu trạng thái.
         color: highlight
             ? Colors.white
@@ -144,6 +148,15 @@ class _NodeShape extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Biểu tượng dễ hiểu hơn cho kiểu mềm: máy in tích hợp là máy in (không phải máy tính tiền), trạm in là
+/// máy chủ, đám mây đặc.
+IconData _softIcon(IconData icon) {
+  if (icon == Icons.point_of_sale_rounded) return Icons.print_rounded;
+  if (icon == Icons.hub_rounded) return Icons.dns_rounded;
+  if (icon == Icons.cloud_outlined) return Icons.cloud_rounded;
+  return icon;
 }
 
 /// Nhãn "Agent" đè giữa mép dưới khối của máy Agent.
@@ -209,9 +222,12 @@ class _BadgedCircle extends StatelessWidget {
             top: -4,
             child: Container(
               padding: const EdgeInsets.all(2),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: AppColors.primaryBlueBase,
                 shape: BoxShape.circle,
+                border: PrintAgentUi.softMap
+                    ? Border.all(color: Colors.white, width: 1.5)
+                    : null,
               ),
               child: Icon(icon, size: 14, color: Colors.white),
             ),

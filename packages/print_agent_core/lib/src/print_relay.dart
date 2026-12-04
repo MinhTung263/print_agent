@@ -177,6 +177,19 @@ class PrintRelay {
     return byId.values.toList();
   }
 
+  /// Trạm vừa báo tắt CHỦ ĐỘNG (mã Agent → lúc nhận tin), gộp mọi kênh — để phân biệt
+  /// với trạm bị lỗi / rớt mạng.
+  Map<String, DateTime> get recentGoodbyes {
+    final out = <String, DateTime>{};
+    for (final client in _clients.values) {
+      for (final e in client.goodbyes.entries) {
+        final prev = out[e.key];
+        if (prev == null || e.value.isAfter(prev)) out[e.key] = e.value;
+      }
+    }
+    return out;
+  }
+
   /// Quán có trạm in nào đang trực tuyến (trên kênh bất kỳ) không — để app chỉ
   /// hiện nút "In qua máy trạm" khi có trạm.
   Future<bool> hasOnlineStation() async {

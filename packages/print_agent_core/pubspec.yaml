@@ -11,7 +11,12 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  printer_label: ^2.5.1
+  # Tạm thời lấy từ git (nhánh master) vì printer_label còn đang cập nhật nhiều (cờ UDP, hạn chờ
+  # gửi...); khi ổn định đổi lại bản trên pub.dev.
+  printer_label:
+    git:
+      url: https://github.com/MinhTung263/printer_label.git
+      ref: master
   mqtt_client: ^10.11.0
   encrypt: ^5.0.3
   crypto: ^3.0.3

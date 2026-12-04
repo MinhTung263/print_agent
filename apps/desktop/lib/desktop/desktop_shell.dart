@@ -28,11 +28,16 @@ class DesktopShell with TrayListener, WindowListener {
   /// Chuẩn bị cửa sổ (ẩn) — gọi trước `runApp`.
   static Future<void> initWindow({required bool startHidden}) async {
     await windowManager.ensureInitialized();
-    const options = WindowOptions(
+    final options = WindowOptions(
       title: 'Agent',
-      size: Size(1100, 760),
-      minimumSize: Size(420, 560),
+      size: const Size(1100, 760),
+      minimumSize: const Size(420, 560),
       center: true,
+      // macOS: thanh tiêu đề trong suốt, nội dung tràn lên trên; 3 nút đóng /
+      // thu / phóng nằm ngay trên đầu trang của app. Hệ điều hành khác giữ
+      // thanh tiêu đề của hệ thống (bố cục bên trong giống nhau).
+      titleBarStyle: Platform.isMacOS ? TitleBarStyle.hidden : null,
+      windowButtonVisibility: Platform.isMacOS ? true : null,
     );
     await windowManager.waitUntilReadyToShow(options, () async {
       // Đóng cửa sổ = ẩn xuống khay (xử lý ở [onWindowClose]).

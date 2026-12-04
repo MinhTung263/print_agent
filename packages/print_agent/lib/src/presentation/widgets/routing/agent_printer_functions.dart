@@ -6,7 +6,9 @@ import 'package:print_agent/src/domain/agent_print_route_validator.dart';
 import 'package:print_agent/src/domain/entities/agent_print_route.dart';
 import 'package:print_agent/src/domain/ports/agent_host.dart';
 import 'package:print_agent/src/domain/ports/agent_print_routing_store.dart';
+import 'package:print_agent/src/presentation/kit/agent_switch.dart';
 import 'package:print_agent/src/presentation/kit/kit.dart';
+import 'package:print_agent/src/presentation/widgets/sheets/agent_grouped.dart';
 
 /// "Chức năng in của máy này" ngay trong chi tiết máy in trên sơ đồ: bấm chọn / bỏ chọn chức
 /// năng (Tạm tính, Thanh toán, Tem nhãn...) máy in này đảm nhận. Tự lưu khi bấm — không có nút
@@ -182,6 +184,7 @@ class _AgentPrinterFunctionsState extends State<AgentPrinterFunctions> {
   @override
   Widget build(BuildContext context) {
     if (!_loaded) return PrintAgentUi.kit.spinner();
+    if (PrintAgentUi.groupedDetail) return _grouped();
     return AppColumn(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -240,6 +243,39 @@ class _AgentPrinterFunctionsState extends State<AgentPrinterFunctions> {
       ],
     );
   }
+
+  /// Dạng nhóm hàng: mỗi chức năng một hàng — tên, giải thích, công tắc (tự lưu).
+  Widget _grouped() => AgentGroup(
+    title: LocaleKeys.printerSetting_printerFunctionsTitle,
+    footer: LocaleKeys.printerSetting_printerFunctionsHint,
+    children: [
+      if (_suggestion.isNotEmpty)
+        AgentGroupRow(
+          title: _suggestion.map((f) => f.title).join(' · '),
+          subtitle: LocaleKeys.printerSetting_printerFunctionsSuggest.tr,
+          trailing: TextButton(
+            onPressed: _busy ? null : () => unawaited(_applySuggestion()),
+            child: Text(
+              LocaleKeys.printerSetting_printerFunctionsSuggestApply.tr,
+            ),
+          ),
+        ),
+      for (final f in AgentPrintFunction.values)
+        if (_allowed(f))
+          AgentGroupRow(
+            key: ValueKey('fn_${f.name}'),
+            title: f.title,
+            subtitle: _hint(f).tr,
+            onTap: _busy ? null : () => unawaited(_toggle(f)),
+            trailing: AgentSwitch(
+              value: _mine(_routeOf(f)),
+              onChanged: (_) {
+                if (!_busy) unawaited(_toggle(f));
+              },
+            ),
+          ),
+    ],
+  );
 
   Widget _chip(AgentPrintFunction f, AgentPrintRoute? r) =>
       AdaptiveSelectableCard(
