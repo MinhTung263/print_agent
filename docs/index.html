@@ -157,6 +157,7 @@
   <section class="card">
     <div class="row" style="align-items:center;margin-bottom:12px">
       <h2 style="margin:0;flex:1">2. Trạm in trong cửa hàng</h2>
+      <button class="ghost" id="btnOthers" type="button" style="flex:none;height:36px;padding:0 12px;font-size:13px" hidden></button>
       <button class="ghost" id="btnRefresh" style="flex:none;width:44px;padding:0" title="Làm mới danh sách" aria-label="Làm mới danh sách">⟳</button>
     </div>
     <div id="stations" class="stations"><div class="hint">Chưa kết nối cửa hàng.</div></div>
@@ -195,7 +196,7 @@
       <div><label for="copies">Số bản</label><input type="number" id="copies" min="1" max="10" value="1" inputmode="numeric"></div>
     </div>
     <div class="opts"><label for="beep"><input type="checkbox" id="beep"> Kêu còi (phiếu bếp)</label></div>
-    <details class="preview" id="previewBox" open>
+    <details class="preview" id="previewBox">
       <summary>Xem trước phiếu</summary>
       <div class="pvbar">
         <span class="pvmeta" id="pvMeta"></span>
@@ -378,6 +379,18 @@ function builtInText(i) {
   return b.off ? 'Máy in tích hợp: đã tắt' : `Máy in tích hợp: ${b.ready ? 'sẵn sàng' : 'chưa kết nối'}`;
 }
 let showStale = false;
+// Ẩn các trạm khác: chỉ giữ trạm đang chọn (kèm máy in của nó) cho gọn khi cửa hàng có nhiều trạm. Nhớ qua F5.
+let hideOthers = store.get('hideOthers') === '1';
+const onlySelected = () => hideOthers && !!selected && stations.has(selected);
+function renderOthersBtn(hiddenCount) {
+  const b = $('btnOthers'); if (!b) return;
+  // Chỉ hiện khi đã chọn trạm và còn trạm khác để ẩn / đang ẩn.
+  const show = !!selected && stations.has(selected) && (hideOthers || hiddenCount > 0);
+  b.hidden = !show;
+  b.textContent = hideOthers ? (hiddenCount > 0 ? `Hiện ${hiddenCount} trạm khác` : 'Hiện trạm khác') : 'Ẩn trạm khác';
+  b.title = hideOthers ? 'Hiện lại các trạm in khác' : 'Chỉ giữ trạm đang chọn';
+}
+$('btnOthers').onclick = () => { hideOthers = !hideOthers; store.set('hideOthers', hideOthers ? '1' : '0'); printerSig = ''; renderStations(); updatePrinters(); };
 function renderStations() {
   const box = $('stations');
   if (!client) { box.innerHTML = '<div class="hint">Chưa kết nối cửa hàng.</div>'; return; }
@@ -389,6 +402,10 @@ function renderStations() {
   // Trạm cũ đã được thay bằng trạm mã mới (báo `prev`): bỏ hẳn, không phải "trạm cũ" nữa.
   const replaced = PrintRelay.replacedStationIds(stations);
   for (const e of stations) if (replaced.has(e[0]) && e[0] !== selected) continue; else (PrintRelay.stationFresh(e[1], now) || e[1]._cached || e[0] === selected ? live : stale).push(e);
+  // Số trạm khác đang bị ẩn (hoặc có thể ẩn) — hiện trên nút.
+  const others = live.filter((e) => e[0] !== selected).length + stale.length;
+  if (onlySelected()) { live.splice(0, live.length, ...live.filter((e) => e[0] === selected)); stale.length = 0; }
+  renderOthersBtn(others);
   const add = ([tid, i], old) => {
     const p = i.printers || {};
     const el = document.createElement('div');
@@ -419,7 +436,7 @@ const pickKey = (sid, o) => `${sid}|${optKey(o)}`;
 // Trạm đang sống (cùng bộ lọc với danh sách trạm): máy in của MỌI trạm hiện chung một danh sách để tick.
 function liveStations() {
   const now = Date.now(), replaced = PrintRelay.replacedStationIds(stations);
-  return [...stations].filter(([id, i]) => !(replaced.has(id) && id !== selected) && (PrintRelay.stationFresh(i, now) || i._cached || id === selected));
+  return [...stations].filter(([id, i]) => (!onlySelected() || id === selected) && !(replaced.has(id) && id !== selected) && (PrintRelay.stationFresh(i, now) || i._cached || id === selected));
 }
 // Các máy in cùng loại phiếu của mọi trạm sống: [{sid, info, opt}].
 let printerRows = [];
