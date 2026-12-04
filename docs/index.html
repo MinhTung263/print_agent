@@ -2,7 +2,7 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Thử in qua Trạm in</title>
 <style>
   :root { --primary:#0074BD; --primary-soft:#E8F1F8; --bg:#F4F6F8; --card:#fff; --text:#1F2933; --muted:#667085; --ok:#12805C; --ok-soft:#E3F5EE; --err:#C0392B; --err-soft:#FBE9E7; --warn:#B26A00; --warn-soft:#FFF3E0; --border:#D8DEE4; }
@@ -58,19 +58,53 @@
   .station .ic { width:44px; height:44px; border-radius:10px; background:var(--primary-soft); color:var(--primary); display:flex; align-items:center; justify-content:center; font-size:22px; flex:none; }
   .plist { border:1px solid var(--border); border-radius:12px; overflow:hidden; background:var(--card); }
   .plist .grp { padding:8px 12px; font-size:12px; font-weight:700; color:var(--muted); background:var(--bg); }
-  .plist label.pr { display:flex; align-items:center; gap:10px; padding:11px 12px; border-top:1px solid var(--border); cursor:pointer; font-weight:400; margin:0; }
+  .plist label.pr { display:flex; align-items:center; gap:12px; padding:12px; min-height:56px; border-top:1px solid var(--border); cursor:pointer; font-weight:400; margin:0; }
   .plist label.pr:first-of-type { border-top:0; }
-  .plist label.pr input { width:20px; height:20px; flex:none; margin:0; }
-  .plist label.pr .nm { flex:1; min-width:0; } .plist label.pr .st { font-size:12px; color:var(--muted); }
-  .plist label.pr.bad .st { color:var(--err); }
+  .plist label.pr:hover { background:var(--primary-soft); }
+  .plist label.pr input { width:22px; height:22px; flex:none; margin:0; accent-color:var(--primary); }
+  .plist label.pr .nm { flex:1; min-width:0; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .plist label.pr .nm .st { display:block; font-weight:400; font-size:12px; color:var(--muted); overflow:hidden; text-overflow:ellipsis; }
+  .plist label.pr .stp { flex:none; font-size:12px; font-weight:700; padding:3px 10px; border-radius:999px; background:var(--ok-soft); color:var(--ok); white-space:nowrap; }
+  .plist label.pr.bad .stp { background:var(--err-soft); color:var(--err); }
   .plist .none { padding:14px 12px; color:var(--muted); font-size:13px; }
-  .station .t { font-weight:700; } .station .s { color:var(--muted); font-size:12px; }
+  .station .t { font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; } .station .s { color:var(--muted); font-size:12px; overflow-wrap:anywhere; }
   .grow { flex:1; min-width:0; }
   .timeline { margin:12px 0 0; padding:0; list-style:none; }
   .timeline li { padding:6px 0; border-top:1px solid var(--border); display:flex; justify-content:space-between; gap:8px; }
   canvas { max-width:100%; border:1px dashed var(--border); border-radius:8px; background:#fff; }
   details { margin-top:12px; } summary { cursor:pointer; color:var(--primary); font-weight:600; }
   a { color:var(--primary); }
+  /* Cách bố trí các ô: máy in chiếm cả hàng; khổ giấy + số bản chia đôi bên dưới. */
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .opts { display:flex; flex-wrap:wrap; gap:4px 20px; margin-bottom:12px; }
+  .opts label { font-weight:400; display:flex; align-items:center; gap:8px; margin:0; padding:8px 0; cursor:pointer; }
+  .opts input { width:20px; height:20px; margin:0; accent-color:var(--primary); }
+  .preview { margin-top:4px; }
+  .preview > summary { display:flex; align-items:center; justify-content:space-between; }
+  .preview canvas { display:block; width:auto; max-width:100%; height:auto; margin-top:10px; }
+  .actions { margin-top:12px; }
+  .actions #btnPrint { width:100%; height:48px; font-size:16px; }
+  button, summary, select, input[type=checkbox], .station { touch-action:manipulation; -webkit-tap-highlight-color:transparent; }
+  :focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+  button:active:not(:disabled) { filter:brightness(.94); }
+  select { appearance:none; -webkit-appearance:none; padding-right:36px; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23667085' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 14px center; }
+  main { padding-left:max(16px, env(safe-area-inset-left)); padding-right:max(16px, env(safe-area-inset-right)); padding-bottom:max(16px, env(safe-area-inset-bottom)); }
+  /* Màn hình vừa (máy tính bảng dọc): một cột nhưng rộng hơn. */
+  @media (min-width: 640px) and (max-width: 899px) { main { max-width:720px; } }
+  /* Điện thoại: chữ 16px (iOS không tự phóng to khi chạm ô nhập), nút in dính đáy màn hình. */
+  @media (max-width: 639px) {
+    main { padding-top:12px; }
+    h1 { font-size:19px; } p.sub { font-size:13px; margin-bottom:12px; }
+    .card { padding:14px; border-radius:14px; }
+    input[type=text], input[type=number], select, textarea { font-size:16px; }
+    .actions { position:sticky; bottom:0; z-index:5; margin:12px -14px -14px; padding:10px 14px max(10px, env(safe-area-inset-bottom)); background:linear-gradient(to top, var(--card) 78%, transparent); border-radius:0 0 14px 14px; }
+    .actions .prog { margin-top:8px; }
+    .plist label.pr { padding:12px 10px; gap:10px; }
+    .newver { flex-direction:column; align-items:stretch; text-align:center; }
+    .seg button { padding:0 6px; }
+  }
+  @media (max-width: 380px) { .two { grid-template-columns:1fr; } .plist label.pr .stp { padding:2px 8px; } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation:none; } * { scroll-behavior:auto !important; } }
 </style>
 </head>
 <body>
@@ -138,19 +172,28 @@
       <div class="field"><label style="font-weight:400"><input type="checkbox" id="frame"> Vẽ khung viền quanh tem (chỉ để căn chỉnh)</label></div>
       <div class="hint" id="temInfo" style="margin:-4px 0 12px"></div>
     </div>
-    <div class="row field">
-      <div><label>Máy in <span class="hint" style="font-weight:400">(tick nhiều máy để in cùng lúc)</span></label><div id="printer" class="plist"><div class="none">Chọn Trạm in trước</div></div>
-        <div class="hint" id="printerHint" hidden style="color:var(--warn);margin-top:6px"></div></div>
+    <div class="field">
+      <label id="printerLabel">Máy in</label>
+      <div class="hint" style="margin:-2px 0 8px">Tick nhiều máy để in cùng lúc.</div>
+      <div id="printer" class="plist" aria-labelledby="printerLabel"><div class="none">Chọn Trạm in trước</div></div>
+      <div class="hint" id="printerHint" hidden style="color:var(--warn);margin-top:6px"></div>
+    </div>
+    <div class="two field">
       <div id="paperBox"><label for="paper">Khổ giấy</label><select id="paper"><option value="size58">58mm</option><option value="size80">80mm</option></select></div>
-      <div style="flex:.5"><label for="copies">Số bản</label><input type="number" id="copies" min="1" max="10" value="1"></div>
+      <div><label for="copies">Số bản</label><input type="number" id="copies" min="1" max="10" value="1" inputmode="numeric"></div>
     </div>
-    <div class="field"><label style="font-weight:400"><input type="checkbox" id="beep"> Kêu còi (phiếu bếp)</label></div>
-    <canvas id="cv"></canvas>
-    <button class="primary" id="btnPrint" style="width:100%;margin-top:12px" disabled>In thử</button>
-    <div class="prog" id="prog" hidden>
-      <div class="progline"><span id="progText"></span><span id="progTime"></span></div>
+    <div class="opts"><label for="beep"><input type="checkbox" id="beep"> Kêu còi (phiếu bếp)</label></div>
+    <details class="preview" id="previewBox" open>
+      <summary>Xem trước phiếu</summary>
+      <canvas id="cv"></canvas>
+    </details>
+    <div class="actions">
+      <button class="primary" id="btnPrint" disabled>In thử</button>
+      <div class="prog" id="prog" hidden>
+        <div class="progline"><span id="progText"></span><span id="progTime"></span></div>
+      </div>
+      <details class="log" id="logBox" hidden><summary>Chi tiết lần in này</summary><ul class="timeline" id="timeline"></ul></details>
     </div>
-    <details class="log" id="logBox" hidden><summary>Chi tiết lần in này</summary><ul class="timeline" id="timeline"></ul></details>
   </section>
 
   </div>
@@ -396,7 +439,7 @@ function updatePrinters() {
       for (const opt of g.opts) {
         const key = pickKey(g.sid, opt), l = document.createElement('label');
         l.className = 'pr' + (opt.connected ? '' : ' bad');
-        l.innerHTML = `<input type="checkbox"${picked.has(key) ? ' checked' : ''}><span class="nm">${esc(opt.name || opt.label)}<div class="st">${esc(opt.type === 'builtin' ? 'Máy in của trạm' : opt.type === 'usb' ? 'USB' : opt.ip || 'Mạng LAN')}</div></span><span class="st">${opt.connected ? 'Sẵn sàng' : 'Chưa kết nối'}</span>`;
+        l.innerHTML = `<input type="checkbox"${picked.has(key) ? ' checked' : ''}><span class="nm">${esc(opt.name || opt.label)}<span class="st">${esc(opt.type === 'builtin' ? 'Máy in của trạm' : opt.type === 'usb' ? 'USB' : opt.ip || 'Mạng LAN')}</span></span><span class="stp">${opt.connected ? 'Sẵn sàng' : 'Chưa kết nối'}</span>`;
         l.querySelector('input').onchange = (e) => { e.target.checked ? picked.add(key) : picked.delete(key); savePicked(); updatePrinters(); };
         box.appendChild(l);
       }
