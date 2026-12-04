@@ -1094,6 +1094,20 @@ abstract final class LocaleKeys {
       'printerSetting_printerFunctionsSuggest';
 
   /// "Dùng gợi ý"
+  static const printerSetting_agentJobLogSelect =
+      'printerSetting_agentJobLogSelect';
+  static const printerSetting_agentJobLogSelectDone =
+      'printerSetting_agentJobLogSelectDone';
+  static const printerSetting_agentJobLogSelectAll =
+      'printerSetting_agentJobLogSelectAll';
+  static const printerSetting_agentJobLogDelete =
+      'printerSetting_agentJobLogDelete';
+  static String printerSetting_agentJobLogDeleteTr({required Object count}) =>
+      printerSetting_agentJobLogDelete.trParams({'count': '$count'});
+  static const printerSetting_labelStray = 'printerSetting_labelStray';
+  static String printerSetting_labelStrayTr({required Object n}) =>
+      printerSetting_labelStray.trParams({'n': '$n'});
+  static const printerSetting_labelStrayFix = 'printerSetting_labelStrayFix';
   static const printerSetting_printerFunctionsSuggestApply =
       'printerSetting_printerFunctionsSuggestApply';
 

@@ -58,12 +58,10 @@ void main() {
     );
     await t.pumpWidget(host(AgentPrintRoutingCard(store: store)));
     await t.pumpAndSettle();
-    // Bảng: dòng Thanh toán có máy Xprinter; chức năng khác ghi "Chưa có máy".
+    // Gom theo bộ máy: Thanh toán có máy Xprinter; mọi chức năng còn lại gom chung MỘT khối "Chưa có máy".
     expect(find.text('Xprinter'), findsOneWidget);
-    expect(
-      find.text(LocaleKeys.printerSetting_routingNone.tr),
-      findsNWidgets(AgentPrintFunction.values.length - 1),
-    );
+    expect(find.text(AgentPrintFunction.payment.title), findsOneWidget);
+    expect(find.text(LocaleKeys.printerSetting_routingNone.tr), findsOneWidget);
     await t.tap(find.byType(AgentSwitch).first);
     await t.pumpAndSettle();
     expect(await store.previewBeforePayment(), isFalse);
@@ -164,6 +162,53 @@ void printerFunctionsTests() {
         find.text(LocaleKeys.printerSetting_printerFunctionsSuggest.tr),
         findsNothing,
       );
+    },
+  );
+
+  testWidgets(
+    'máy tem lỡ bị gán chức năng hoá đơn: báo riêng + nút bỏ gán nhầm',
+    (t) async {
+      PrintAgentModule.init(FakeHost());
+      PrintAgentUi.init(const MaterialAgentUiKit(), station: FakeStation());
+      Get.locale = const Locale('vi', 'VN');
+      final store = AgentPrintRoutingMemoryStore(
+        templates: const [
+          AgentPrintTemplate(
+            id: 5,
+            name: 'HĐ',
+            function: AgentPrintFunction.payment,
+          ),
+          AgentPrintTemplate(
+            id: 6,
+            name: 'Tem',
+            function: AgentPrintFunction.label,
+          ),
+        ],
+        printers: const ['4BARCODE'],
+        routes: const [
+          AgentPrintRoute(
+            function: AgentPrintFunction.payment,
+            printerName: '4BARCODE',
+            templateId: 5,
+          ),
+        ],
+      );
+      await t.pumpWidget(
+        host(
+          AgentPrinterFunctions(
+            store: store,
+            printerName: '4BARCODE',
+            isLabelPrinter: true,
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('fn_payment')), findsNothing);
+      expect(find.byKey(const ValueKey('fn_stray')), findsOneWidget);
+      await t.tap(find.text(LocaleKeys.printerSetting_labelStrayFix.tr));
+      await t.pumpAndSettle();
+      expect(await store.load(), isEmpty);
+      expect(find.byKey(const ValueKey('fn_stray')), findsNothing);
     },
   );
 

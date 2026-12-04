@@ -31,6 +31,25 @@ class AgentJobLogSheet extends StatefulWidget {
 
 class _AgentJobLogSheetState extends State<AgentJobLogSheet> {
   bool _failedOnly = false;
+  bool _selecting = false;
+  final Set<AgentJobLog> _picked = Set.identity();
+
+  void _toggleSelecting() => setState(() {
+    _selecting = !_selecting;
+    _picked.clear();
+  });
+
+  void _flip(AgentJobLog log) => setState(() {
+    if (!_picked.remove(log)) _picked.add(log);
+  });
+
+  void _delete() {
+    AgentJobLogStore.removeAll(_picked);
+    setState(() {
+      _picked.clear();
+      _selecting = false;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -63,8 +82,52 @@ class _AgentJobLogSheetState extends State<AgentJobLogSheet> {
                   color: AppColors.errorRed,
                   onTap: () => setState(() => _failedOnly = true),
                 ),
+                const Spacer(),
+                if (all.isNotEmpty)
+                  TextButton(
+                    key: const ValueKey('job_select_toggle'),
+                    onPressed: _toggleSelecting,
+                    child: Text(
+                      (_selecting
+                              ? LocaleKeys.printerSetting_agentJobLogSelectDone
+                              : LocaleKeys.printerSetting_agentJobLogSelect)
+                          .tr,
+                    ),
+                  ),
               ],
             ),
+            if (_selecting && shown.isNotEmpty)
+              AppRow(
+                spacing: AppSpace.sm,
+                children: [
+                  TextButton(
+                    key: const ValueKey('job_select_all'),
+                    onPressed: () => setState(() {
+                      if (_picked.length == shown.length) {
+                        _picked.clear();
+                      } else {
+                        _picked.addAll(shown);
+                      }
+                    }),
+                    child: Text(
+                      LocaleKeys.printerSetting_agentJobLogSelectAll.tr,
+                    ),
+                  ),
+                  const Spacer(),
+                  FilledButton(
+                    key: const ValueKey('job_delete'),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.errorRed,
+                    ),
+                    onPressed: _picked.isEmpty ? null : _delete,
+                    child: Text(
+                      LocaleKeys.printerSetting_agentJobLogDeleteTr(
+                        count: _picked.length,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             if (shown.isEmpty)
               AppText(
                 _failedOnly
@@ -82,7 +145,23 @@ class _AgentJobLogSheetState extends State<AgentJobLogSheet> {
                   children: [
                     for (var i = 0; i < shown.length; i++) ...[
                       if (i > 0) const AppDivider(),
-                      AgentJobRow(log: shown[i]),
+                      if (_selecting)
+                        InkWell(
+                          onTap: () => _flip(shown[i]),
+                          child: AppRow(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Checkbox(
+                                key: ValueKey('job_pick_$i'),
+                                value: _picked.contains(shown[i]),
+                                onChanged: (_) => _flip(shown[i]),
+                              ),
+                              Expanded(child: AgentJobRow(log: shown[i])),
+                            ],
+                          ),
+                        )
+                      else
+                        AgentJobRow(log: shown[i]),
                     ],
                   ],
                 ),

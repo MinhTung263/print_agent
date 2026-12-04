@@ -56,6 +56,14 @@ abstract final class AgentJobLogStore {
     _saveTimer ??= Timer(_saveDelay, _flush);
   }
 
+  /// Xoá các phiếu đã chọn khỏi nhật ký (so theo chính đối tượng, không theo giá trị).
+  static void removeAll(Iterable<AgentJobLog> items) {
+    ensureLoaded();
+    final gone = Set<AgentJobLog>.identity()..addAll(items);
+    logs.removeWhere(gone.contains);
+    _saveTimer ??= Timer(_saveDelay, _flush);
+  }
+
   /// Ghi ngay phần chưa lưu (đổi công ty / trước khi thoát).
   static void _flush() {
     _saveTimer?.cancel();

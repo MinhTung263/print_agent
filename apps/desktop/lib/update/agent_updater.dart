@@ -119,8 +119,8 @@ class AgentUpdater extends ChangeNotifier {
 
   bool get enabled => current != null;
 
-  /// Hệ điều hành này không tự cài bản mới (macOS): chỉ báo và mở trang tải.
-  bool get manualOnly => _os == 'macos';
+  /// Không tự cài được (macOS chạy ngoài gói .app / không có bộ cài): chỉ báo và mở trang tải.
+  bool get manualOnly => _os == 'macos' && _installer == null;
 
   /// Mở trang tải bản mới bằng trình duyệt / Finder (macOS).
   Future<void> openDownload() async {
@@ -185,7 +185,7 @@ class AgentUpdater extends ChangeNotifier {
       return;
     }
     available = m;
-    // macOS: không tải / không cài ngầm (chưa ký Developer ID) — chỉ báo có bản mới và mở trang tải.
+    // Không có bộ cài tự động (macOS chạy ngoài gói .app): chỉ báo có bản mới và mở trang tải.
     if (manualOnly) {
       _set(UpdateStage.manual, error: null);
       return;

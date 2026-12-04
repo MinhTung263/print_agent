@@ -331,6 +331,13 @@ const Map<String, Map<String, String>> agentTranslations = {
     'printerSetting_printerFunctionsOther':
         "Đang in ở máy @printer — chọn để chuyển sang máy này",
     'printerSetting_printerFunctionsSuggest': "Gợi ý cho máy này",
+    'printerSetting_agentJobLogSelect': "Chọn",
+    'printerSetting_agentJobLogSelectDone': "Xong",
+    'printerSetting_agentJobLogSelectAll': "Chọn tất cả",
+    'printerSetting_agentJobLogDelete': "Xóa (@count)",
+    'printerSetting_labelStray':
+        "Máy tem đang bị gán nhầm chức năng hoá đơn: @n",
+    'printerSetting_labelStrayFix': "Bỏ gán nhầm",
     'printerSetting_printerFunctionsSuggestApply': "Dùng gợi ý",
     'printerSetting_printerFunctionsTitle': "Chức năng in của máy này",
     'printerSetting_printerUsbUnsupported':
@@ -723,6 +730,13 @@ const Map<String, Map<String, String>> agentTranslations = {
     'printerSetting_printerFunctionsOther':
         "Now printing on @printer — tap to move here",
     'printerSetting_printerFunctionsSuggest': "Suggested for this printer",
+    'printerSetting_agentJobLogSelect': "Select",
+    'printerSetting_agentJobLogSelectDone': "Done",
+    'printerSetting_agentJobLogSelectAll': "Select all",
+    'printerSetting_agentJobLogDelete': "Delete (@count)",
+    'printerSetting_labelStray':
+        "This label printer is wrongly assigned receipt functions: @n",
+    'printerSetting_labelStrayFix': "Remove them",
     'printerSetting_printerFunctionsSuggestApply': "Use suggestion",
     'printerSetting_printerFunctionsTitle': "Functions printed on this printer",
     'printerSetting_printerUsbUnsupported':

@@ -92,11 +92,27 @@ class _AgentPrinterFunctionsState extends State<AgentPrinterFunctions> {
               f,
         ];
 
-  /// Máy tem chỉ nhận "Tem nhãn"; chức năng khác lỡ đã chọn vẫn hiện để bỏ chọn được.
+  /// Máy tem chỉ hiện "Tem nhãn" (máy thường: mọi chức năng).
   bool _allowed(AgentPrintFunction f) =>
-      !widget.isLabelPrinter ||
-      f == AgentPrintFunction.label ||
-      _routeOf(f) != null;
+      !widget.isLabelPrinter || f == AgentPrintFunction.label;
+
+  /// Chức năng hoá đơn lỡ gán cho máy tem (dữ liệu cũ / gán nhầm): không hiện như công tắc bình thường mà
+  /// báo riêng kèm nút bỏ một lần.
+  List<AgentPrintFunction> get _stray => !widget.isLabelPrinter
+      ? const []
+      : [
+          for (final f in AgentPrintFunction.values)
+            if (f != AgentPrintFunction.label && _routeOf(f) != null) f,
+        ];
+
+  Future<void> _clearStray() async {
+    if (_busy) return;
+    final stray = _stray;
+    await _commit([
+      for (final r in _routes)
+        if (!(_mine(r) && stray.contains(r.function))) r,
+    ]);
+  }
 
   static String _hint(AgentPrintFunction f) => switch (f) {
     AgentPrintFunction.provisional =>
@@ -200,6 +216,27 @@ class _AgentPrinterFunctionsState extends State<AgentPrinterFunctions> {
           tone: .secondary,
           maxLines: 2,
         ),
+        if (_stray.isNotEmpty)
+          BaseCard.section(
+            child: AppColumn(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpace.sm,
+              children: [
+                AppText.raw(
+                  LocaleKeys.printerSetting_labelStrayTr(
+                    n: _stray.map((f) => f.title).join(', '),
+                  ),
+                  variant: .body,
+                  maxLines: 3,
+                ),
+                BaseButton(
+                  title: LocaleKeys.printerSetting_labelStrayFix,
+                  onPressed: _busy ? null : () => unawaited(_clearStray()),
+                ),
+              ],
+            ),
+          ),
         if (_suggestion.isNotEmpty)
           BaseCard.section(
             child: AppColumn(
@@ -249,6 +286,17 @@ class _AgentPrinterFunctionsState extends State<AgentPrinterFunctions> {
     title: LocaleKeys.printerSetting_printerFunctionsTitle,
     footer: LocaleKeys.printerSetting_printerFunctionsHint,
     children: [
+      if (_stray.isNotEmpty)
+        AgentGroupRow(
+          key: const ValueKey('fn_stray'),
+          title: LocaleKeys.printerSetting_labelStrayTr(
+            n: _stray.map((f) => f.title).join(', '),
+          ),
+          trailing: TextButton(
+            onPressed: _busy ? null : () => unawaited(_clearStray()),
+            child: Text(LocaleKeys.printerSetting_labelStrayFix.tr),
+          ),
+        ),
       if (_suggestion.isNotEmpty)
         AgentGroupRow(
           title: _suggestion.map((f) => f.title).join(' · '),

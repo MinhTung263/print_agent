@@ -130,80 +130,99 @@ class _AgentPrintRoutingCardState extends State<AgentPrintRoutingCard> {
   }
 }
 
-/// Bảng "chức năng → các máy in đang nhận": mỗi chức năng một dòng; chức năng chưa có máy nào
-/// ghi "Chưa có máy" (màu nhạt) để khách thấy ngay chỗ còn thiếu.
+/// "Chức năng → các máy in đang nhận", GOM theo danh sách máy: các chức năng đang in ra cùng một bộ máy
+/// nằm chung một khối (tên chức năng ở trên, máy in dạng nhãn ở dưới) nên không lặp lại cùng một dãy
+/// tên máy ở mọi dòng. Khối "Chưa có máy" luôn ở cuối, màu nhạt, để khách thấy ngay chỗ còn thiếu.
 class _FunctionTable extends StatelessWidget {
   const _FunctionTable({required this.routes});
 
   final List<AgentPrintRoute> routes;
 
-  String _printersOf(AgentPrintFunction f) {
+  List<String> _printersOf(AgentPrintFunction f) {
     final names = <String>[];
     for (final r in routes) {
       final n = (r.printerName ?? '').trim();
       if (r.function == f && n.isNotEmpty && !names.contains(n)) names.add(n);
     }
-    return names.join(', ');
+    return names;
+  }
+
+  /// Nhóm chức năng theo bộ máy in (giữ thứ tự xuất hiện; nhóm không máy xếp cuối).
+  List<(List<AgentPrintFunction>, List<String>)> _groups() {
+    final byKey = <String, (List<AgentPrintFunction>, List<String>)>{};
+    for (final f in AgentPrintFunction.values) {
+      final names = _printersOf(f);
+      final key = ([...names]..sort()).join('\u0000');
+      byKey.putIfAbsent(key, () => ([], names)).$1.add(f);
+    }
+    final all = byKey.values.toList();
+    return [
+      ...all.where((g) => g.$2.isNotEmpty),
+      ...all.where((g) => g.$2.isEmpty),
+    ];
   }
 
   @override
   Widget build(BuildContext context) {
-    return Table(
-      columnWidths: const {0: IntrinsicColumnWidth(), 1: FlexColumnWidth()},
-      defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-      border: TableBorder(
-        horizontalInside: BorderSide(
-          color: Colors.black.withValues(alpha: 0.08),
-        ),
-      ),
+    final groups = _groups();
+    return AppColumn(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: AppSpace.sm,
       children: [
-        const TableRow(
-          children: [
-            _Cell(
-              AppText(
-                LocaleKeys.printerSetting_routingColFunction,
-                variant: .captionStrong,
-                tone: .secondary,
+        for (final g in groups)
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.black.withValues(
+                alpha: g.$2.isEmpty ? 0.02 : 0.035,
               ),
+              borderRadius: BorderRadius.circular(12),
             ),
-            _Cell(
-              AppText(
-                LocaleKeys.printerSetting_routingColPrinter,
-                variant: .captionStrong,
-                tone: .secondary,
-              ),
+            child: AppColumn(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: AppSpace.xs,
+              children: [
+                AppText.raw(
+                  g.$1.map((f) => f.title).join(' · '),
+                  variant: .body,
+                  maxLines: 4,
+                ),
+                if (g.$2.isEmpty)
+                  const AppText(
+                    LocaleKeys.printerSetting_routingNone,
+                    variant: .caption,
+                    tone: .tertiary,
+                  )
+                else
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [for (final n in g.$2) _PrinterChip(n)],
+                  ),
+              ],
             ),
-          ],
-        ),
-        for (final f in AgentPrintFunction.values)
-          TableRow(
-            children: [
-              _Cell(AppText.raw(f.title, variant: .body, maxLines: 1)),
-              _Cell(
-                _printersOf(f).isEmpty
-                    ? const AppText(
-                        LocaleKeys.printerSetting_routingNone,
-                        variant: .caption,
-                        tone: .tertiary,
-                      )
-                    : AppText.raw(_printersOf(f), variant: .body, maxLines: 3),
-              ),
-            ],
           ),
       ],
     );
   }
 }
 
-class _Cell extends StatelessWidget {
-  const _Cell(this.child);
+class _PrinterChip extends StatelessWidget {
+  const _PrinterChip(this.name);
 
-  final Widget child;
+  final String name;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-    child: child,
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(999),
+      border: Border.all(color: Colors.black.withValues(alpha: 0.1)),
+    ),
+    child: AppText.raw(name, variant: .caption, maxLines: 1),
   );
 }
 

@@ -24,6 +24,19 @@ abstract final class UpdateCommands {
   static const String linuxScript =
       'sleep 2; pkexec apt-get install -y "\$1" && '
       'nohup "\$2" >/dev/null 2>&1 &';
+
+  /// macOS: chờ Agent thoát, gắn ảnh đĩa `.dmg`, chép bản mới ĐÈ lên app cũ (`$2`), bỏ cờ "tải từ
+  /// internet" (quarantine) rồi mở lại. Tệp do chính Agent tải nên vốn không bị Gatekeeper chặn như tải
+  /// bằng trình duyệt; khách khỏi gỡ bản cũ. Lỗi ở bước nào thì mở ảnh đĩa cho khách kéo thả tay.
+  static const String macScript =
+      'sleep 2; MNT="\$(mktemp -d)"; '
+      'if hdiutil attach -nobrowse -noverify -mountpoint "\$MNT" "\$1" >/dev/null 2>&1 '
+      '&& SRC="\$(ls -d "\$MNT"/*.app | head -n1)" && [ -d "\$SRC" ] '
+      '&& rm -rf "\$2.new" && ditto "\$SRC" "\$2.new" '
+      '&& rm -rf "\$2" && mv "\$2.new" "\$2"; then '
+      'xattr -dr com.apple.quarantine "\$2" 2>/dev/null; '
+      'hdiutil detach "\$MNT" -quiet >/dev/null 2>&1; open "\$2"; '
+      'else hdiutil detach "\$MNT" -quiet >/dev/null 2>&1; open "\$1"; fi';
 }
 
 class WindowsUpdateInstaller implements UpdateInstaller {
@@ -64,9 +77,47 @@ class LinuxUpdateInstaller implements UpdateInstaller {
   }
 }
 
-/// Bộ cài của hệ điều hành đang chạy; `null` (macOS...) = không tự cài.
+class MacUpdateInstaller implements UpdateInstaller {
+  MacUpdateInstaller(this.appBundle);
+
+  /// Đường dẫn gói `.app` đang chạy (…/Agent.app).
+  final String appBundle;
+
+  @override
+  Future<bool> install(File file) async {
+    try {
+      // Không ghi được vào thư mục chứa app (VD /Applications của tài khoản thường): khách cài tay.
+      final probe = File('${Directory(appBundle).parent.path}/.easypos_w$pid');
+      probe.writeAsStringSync('');
+      probe.deleteSync();
+      await Process.start('sh', [
+        '-c',
+        UpdateCommands.macScript,
+        'easypos-update',
+        file.path,
+        appBundle,
+      ], mode: ProcessStartMode.detached);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+}
+
+/// Gói `.app` đang chạy (macOS), `null` khi chạy từ mã nguồn / test.
+String? runningMacBundle() {
+  final exe = Platform.resolvedExecutable;
+  final i = exe.indexOf('.app/Contents/MacOS/');
+  return i < 0 ? null : exe.substring(0, i + 4);
+}
+
+/// Bộ cài của hệ điều hành đang chạy; `null` = không tự cài (khách cài tay).
 UpdateInstaller? platformUpdateInstaller() {
   if (Platform.isWindows) return WindowsUpdateInstaller();
   if (Platform.isLinux) return LinuxUpdateInstaller();
+  if (Platform.isMacOS) {
+    final b = runningMacBundle();
+    return b == null ? null : MacUpdateInstaller(b);
+  }
   return null;
 }

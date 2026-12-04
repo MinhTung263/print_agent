@@ -1,7 +1,7 @@
 name: print_agent_desktop
 description: "EasyPOS Print Agent — in ESC/POS qua LAN, không cần driver (Windows/Linux/macOS)."
 publish_to: 'none'
-version: 0.2.0+1
+version: 0.2.1+1
 resolution: workspace
 
 environment:
